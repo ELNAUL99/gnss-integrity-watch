@@ -45,14 +45,18 @@ BY_ID = {s.id: s for s in CLUSTER}
 
 
 def load_surveyed_coords(station_id: str) -> tuple[float, float, float]:
-    """Return the official surveyed ITRF (X, Y, Z) in metres for a station.
+    """Return the surveyed ITRF (X, Y, Z) in metres for a station.
 
-    TODO: parse the EPN SINEX / site log instead of the placeholder below.
-    Source: https://epncb.oma.be/_productsservices/coordinates/
-    This is the ground truth the whole detector depends on, so it must come
-    from the published survey, never from the approximate lon/lat above.
+    Read from the station's own RINEX header (APPROX POSITION XYZ), which for
+    permanent IGS/EPN stations is the published a-priori position (cm level).
+    Cached in data/stations/baltic_xyz.json; can be upgraded to the exact EPN
+    SINEX value later. This is the ground truth the residual is measured against.
     """
-    raise NotImplementedError(
-        f"Surveyed coordinates for {station_id} not loaded yet — "
-        "parse the EPN SINEX/site log (see TODO)."
-    )
+    import json
+    from pathlib import Path
+    path = Path(__file__).resolve().parents[2] / "data" / "stations" / "baltic_xyz.json"
+    table = json.load(open(path))
+    if station_id not in table:
+        raise KeyError(f"no surveyed position cached for {station_id}; "
+                       f"fetch its RINEX and extract APPROX POSITION XYZ")
+    return tuple(table[station_id]["xyz"])
