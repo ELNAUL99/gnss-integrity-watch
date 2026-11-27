@@ -23,9 +23,12 @@ class State(str, Enum):
     DEGRADED = "degraded"    # something off, not yet classified
 
 
-# --- thresholds (tune on real data; these are starting points) -------------
-R_WARN_M = 5.0        # position residual warning (m) - above survey noise
-R_ALARM_M = 20.0      # position residual alarm (m)
+# --- thresholds -------------------------------------------------------------
+# Position-residual thresholds are set from the measured clean-day SPP
+# distribution at LAMA00POL (median 15 m, 95th 25 m, max 30 m), with margin,
+# so a quiet day never false-alarms.
+R_WARN_M = 35.0       # position residual warning (m) - just above clean max
+R_ALARM_M = 60.0      # position residual alarm (m)  - unambiguous spoof
 CN0_DROP_DB = 6.0     # mean C/N0 drop vs baseline that flags jamming
 DCLK_NS = 50.0        # clock-bias jump (ns) that flags timing anomaly
 

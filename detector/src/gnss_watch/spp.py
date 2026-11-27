@@ -1,0 +1,168 @@
+"""Single Point Positioning (GPS, broadcast ephemeris) + position residual.
+
+This is the spoofing signal. We solve the receiver position from its own
+pseudoranges and the broadcast ephemeris, then compare to the station's
+surveyed truth:  residual r = || p_solved - p_surveyed ||.
+
+On clean data r is a few metres (SPP noise). Under spoofing the pseudoranges
+are dragged to a false but self-consistent solution, so r jumps to tens or
+hundreds of metres while C/N0 stays healthy — the spoofing fingerprint.
+
+GPS-only, L1 C/A. Ionosphere/troposphere are left in the residual noise
+(thresholds are set from the observed clean-day distribution, data-driven).
+Reference: IS-GPS-200 (broadcast ephemeris -> ECEF SV position & clock).
+"""
+from __future__ import annotations
+from datetime import datetime
+from pathlib import Path
+
+import numpy as np
+import pandas as pd
+import georinex as gr
+
+# WGS-84 / GPS constants
+MU = 3.986005e14            # earth gravitational constant (m^3/s^2)
+OMEGA_E = 7.2921151467e-5   # earth rotation rate (rad/s)
+C = 299_792_458.0           # speed of light (m/s)
+F_REL = -4.442807633e-10    # relativistic clock constant
+GPS_EPOCH = datetime(1980, 1, 6)
+
+
+def to_gps_sow(t: datetime) -> tuple[int, float]:
+    """Datetime (GPS time) -> (week, seconds of week)."""
+    s = (t - GPS_EPOCH).total_seconds()
+    week = int(s // 604800)
+    return week, s - week * 604800
+
+
+def load_gps_nav(nav_path: str | Path) -> dict[str, pd.DataFrame]:
+    """Broadcast nav -> {sv: DataFrame indexed by Toc datetime}."""
+    nav = gr.load(str(nav_path), use=["G"])
+    df = nav.to_dataframe().reset_index()         # columns: time, sv, params...
+    df = df.dropna(subset=["sqrtA"])
+    return {sv: sub.set_index("time").sort_index() for sv, sub in df.groupby("sv")}
+
+
+def _pick_eph(table: pd.DataFrame, t: datetime, max_age_h: float = 2.0):
+    """Nearest ephemeris set to epoch t within max_age; else None."""
+    idx = table.index
+    dt = np.abs((idx - pd.Timestamp(t)).total_seconds())
+    i = int(np.argmin(dt))
+    if dt[i] > max_age_h * 3600:
+        return None
+    return table.iloc[i]
+
+
+def sv_pos_clock(e: pd.Series, t_sow: float) -> tuple[np.ndarray, float, float]:
+    """SV ECEF position (m), clock bias (s), and eccentric anomaly Ek."""
+    A = e["sqrtA"] ** 2
+    n0 = np.sqrt(MU / A**3)
+    toe = e["Toe"]
+    tk = t_sow - toe
+    if tk > 302400: tk -= 604800
+    elif tk < -302400: tk += 604800
+    n = n0 + e["DeltaN"]
+    Mk = e["M0"] + n * tk
+    Ek = Mk
+    for _ in range(12):
+        Ek = Mk + e["Eccentricity"] * np.sin(Ek)
+    ecc = e["Eccentricity"]
+    nu = np.arctan2(np.sqrt(1 - ecc**2) * np.sin(Ek), np.cos(Ek) - ecc)
+    Phi = nu + e["omega"]
+    du = e["Cus"] * np.sin(2*Phi) + e["Cuc"] * np.cos(2*Phi)
+    dr = e["Crs"] * np.sin(2*Phi) + e["Crc"] * np.cos(2*Phi)
+    di = e["Cis"] * np.sin(2*Phi) + e["Cic"] * np.cos(2*Phi)
+    u = Phi + du
+    r = A * (1 - ecc * np.cos(Ek)) + dr
+    i = e["Io"] + di + e["IDOT"] * tk
+    xp, yp = r * np.cos(u), r * np.sin(u)
+    Om = e["Omega0"] + (e["OmegaDot"] - OMEGA_E) * tk - OMEGA_E * toe
+    x = xp * np.cos(Om) - yp * np.cos(i) * np.sin(Om)
+    y = xp * np.sin(Om) + yp * np.cos(i) * np.cos(Om)
+    z = yp * np.sin(i)
+    # satellite clock (incl. relativistic + group delay)
+    toc_sow = to_gps_sow(e.name.to_pydatetime())[1]
+    dtc = t_sow - toc_sow
+    dtsv = (e["SVclockBias"] + e["SVclockDrift"] * dtc + e["SVclockDriftRate"] * dtc**2
+            + F_REL * ecc * e["sqrtA"] * np.sin(Ek) - e.get("TGD", 0.0))
+    return np.array([x, y, z]), dtsv, Ek
+
+
+def solve_epoch(pr: dict[str, float], nav: dict[str, pd.DataFrame], t: datetime,
+                x0: np.ndarray, elev_mask_deg: float = 10.0):
+    """Least-squares SPP for one epoch. Returns (xyz, n_used) or (None, n)."""
+    week, sow = to_gps_sow(t)
+    x = np.r_[x0, 0.0]                      # [X,Y,Z, c*dt_rx]
+    sats = []
+    for sv, P in pr.items():
+        if not np.isfinite(P):
+            continue
+        tbl = nav.get(sv)
+        if tbl is None:
+            continue
+        e = _pick_eph(tbl, t)
+        if e is None:
+            continue
+        sats.append((sv, P, e))
+    if len(sats) < 5:
+        return None, len(sats)
+
+    for _ in range(8):
+        rows, resid = [], []
+        rx = x[:3]
+        for sv, P, e in sats:
+            tau = P / C
+            t_tx = sow - tau
+            sp, dtsv, _ = sv_pos_clock(e, t_tx)
+            theta = OMEGA_E * tau                         # Sagnac (earth rotation)
+            R = np.array([[ np.cos(theta), np.sin(theta), 0],
+                          [-np.sin(theta), np.cos(theta), 0],
+                          [0, 0, 1]])
+            sp = R @ sp
+            los = rx - sp
+            rho = np.linalg.norm(los)
+            # elevation mask (needs a rough rx position; x0 is fine)
+            up = rx / np.linalg.norm(rx)
+            elev = np.degrees(np.arcsin(np.dot(-los/rho, up)))
+            if elev < elev_mask_deg:
+                continue
+            rows.append(np.r_[los / rho, 1.0])
+            resid.append((P + C * dtsv) - (rho + x[3]))
+        if len(rows) < 5:
+            return None, len(rows)
+        A = np.array(rows); b = np.array(resid)
+        dx, *_ = np.linalg.lstsq(A, b, rcond=None)
+        x = x + dx
+        if np.linalg.norm(dx[:3]) < 1e-3:
+            break
+    return x[:3], len(rows)
+
+
+def residual_series(prange_csv: str | Path, nav_path: str | Path,
+                    truth_xyz: tuple[float, float, float]) -> pd.DataFrame:
+    """Per-epoch position residual vs surveyed truth."""
+    pr = pd.read_csv(prange_csv, index_col=0, parse_dates=True)
+    nav = load_gps_nav(nav_path)
+    truth = np.array(truth_xyz)
+    out = {}
+    for t, row in pr.iterrows():
+        xyz, n = solve_epoch(row.to_dict(), nav, t.to_pydatetime(), truth)
+        out[t] = (np.linalg.norm(xyz - truth) if xyz is not None else np.nan, n)
+    df = pd.DataFrame.from_dict(out, orient="index", columns=["residual_m", "n_used"])
+    df.index.name = "time"
+    return df
+
+
+if __name__ == "__main__":
+    import sys, warnings
+    warnings.filterwarnings("ignore")
+    try: sys.stdout.reconfigure(encoding="utf-8")
+    except Exception: pass
+    pr_csv, nav, tx, ty, tz = sys.argv[1:6]
+    df = residual_series(pr_csv, nav, (float(tx), float(ty), float(tz)))
+    out = Path(pr_csv).with_name(Path(pr_csv).stem.replace(".C1C", "") + ".residual.csv")
+    df.to_csv(out)
+    r = df["residual_m"].dropna()
+    print(f"wrote {out}  ({len(df)} epochs, {len(r)} solved)")
+    print(f"residual: median {r.median():.2f} m | 95th {r.quantile(.95):.2f} m | "
+          f"max {r.max():.2f} m")
