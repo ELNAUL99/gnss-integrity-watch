@@ -1,0 +1,61 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+  <title>GNSS Integrity Watch</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Chakra+Petch:wght@500;600;700&family=IBM+Plex+Mono:wght@400;500;600&family=IBM+Plex+Sans:wght@400;500;600&display=swap" />
+  <link rel="stylesheet" href="https://unpkg.com/maplibre-gl@4.7.1/dist/maplibre-gl.css" />
+  <link rel="stylesheet" href="./src/style.css" />
+</head>
+<body>
+  <div id="map"></div>
+
+  <header class="topbar">
+    <div class="brand">
+      <div class="t"><span class="pip"></span> GNSS Integrity Watch</div>
+      <div class="s">Interference explorer · Galileo &amp; EUREF reference network</div>
+    </div>
+    <div class="controls">
+      <div class="switch" id="switch" title="Toggle the system">
+        <span class="lab2" id="labOff">Without</span>
+        <div class="track on" id="track"><div class="knob"></div></div>
+        <span class="lab2 hot" id="labOn">With</span>
+      </div>
+      <div class="seg" id="modeSeg">
+        <button data-mode="ships" class="on">Ships</button>
+        <button data-mode="heat">Interference</button>
+        <button data-mode="signal">Signal</button>
+      </div>
+      <div class="seg scale" id="scaleSeg">
+        <button data-scale="helsinki" class="on">Helsinki</button>
+        <button data-scale="baltic">Baltic</button>
+        <button data-scale="europe">Europe</button>
+        <button data-scale="world">World</button>
+      </div>
+    </div>
+  </header>
+
+  <section class="status ok" id="status">
+    <div class="head"><span class="d"></span> <span id="sKick">System active</span></div>
+    <h2 id="sTitle">Monitoring the Gulf</h2>
+    <p id="sBody">Reference stations watch GNSS integrity across the Baltic. Scrub the timeline to run the spoofing event, or zoom out to Europe and the world.</p>
+  </section>
+
+  <aside class="legend">
+    <div class="l"><span class="m" style="background:#45e6a0"></span> Trusted vessel / station</div>
+    <div class="l"><span class="m" style="background:#ff5a5f"></span> Spoofed / affected</div>
+    <div class="l"><span class="m" style="background:#f3b23c"></span> Interference hotspot</div>
+  </aside>
+
+  <div class="timeline">
+    <button class="play" id="play">&#9654;</button>
+    <input id="bar" type="range" min="0" max="1000" value="0" />
+    <div class="clock" id="clock">14:00 UTC</div>
+  </div>
+
+  <script type="module" src="./src/app.js"></script>
+</body>
+</html>

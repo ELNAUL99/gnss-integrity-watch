@@ -1,0 +1,8 @@
+# GNSS Integrity Watch — detector dependencies
+georinex>=1.16      # read RINEX observation / navigation files
+numpy>=1.26
+pandas>=2.0
+xarray>=2024.0      # georinex returns xarray datasets
+requests>=2.31      # fetch RINEX from EPN data centres
+# OSNMA (Galileo authentication) — install from source when wiring OSNMA:
+#   git clone https://github.com/Algafix/OSNMA && pip install -e OSNMA
