@@ -12,7 +12,6 @@ from __future__ import annotations
 from datetime import date
 from pathlib import Path
 
-import requests
 import hatanaka
 
 RAW = Path(__file__).resolve().parents[2] / "data" / "raw"
@@ -22,6 +21,7 @@ BKG = "https://igs.bkg.bund.de/root_ftp/{tree}/obs/{yyyy}/{ddd:03d}"
 
 def fetch_rinex(station: str, day: date, tree: str = "IGS", dst_dir: Path = RAW) -> Path:
     """Download one day of 30s mixed-obs RINEX for a station. Returns local path."""
+    import requests
     ddd = day.timetuple().tm_yday
     fname = f"{station}_R_{day.year}{ddd:03d}0000_01D_30S_MO.crx.gz"
     url = f"{BKG.format(tree=tree, yyyy=day.year, ddd=ddd)}/{fname}"
