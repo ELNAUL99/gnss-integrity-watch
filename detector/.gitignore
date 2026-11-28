@@ -16,3 +16,6 @@ data/samples/*
 
 # Third-party aircraft data (GPSJAM / ADS-B Exchange) — re-fetch with adsb.fetch_gpsjam()
 data/adsb/*
+
+# Near-real-time cache (re-fetchable)
+data/nrt/*

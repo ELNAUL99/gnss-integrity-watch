@@ -49,9 +49,13 @@ def main():
     d = sc.disagreement(sc.solve_free("data/raw/LAMA00POL_2024288.C1C.spoofed.csv", NAV, "G"), gal)
     win = (d.index >= datetime(2024, 10, 14, 14, 0)) & (d.index < datetime(2024, 10, 14, 14, 30))
     flag = d > thr
+    judged = int(clean.notna().sum())
+    print(f"   geometry gate (>=5 sats, PDOP<=6): {judged}/{len(clean)} epochs judgeable "
+          f"({100 * judged / len(clean):.0f}%); the rest reported 'geometry insufficient'")
     print(f"   clean GPS vs Galileo: median {clean.median():.1f} m, max {clean.max():.1f} m -> threshold {thr:.0f} m")
-    print(f"   GPS-only spoof: {int(flag[win].sum())}/{int(win.sum())} epochs flagged, "
-          f"first {d[win & flag].index.min():%H:%M:%S} UTC; false alarms {int(flag[~win].sum())}/{int((~win).sum())}")
+    print(f"   GPS-only spoof: {int(flag[win].sum())}/{int(d[win].notna().sum())} judged epochs flagged, "
+          f"first {d[win & flag].index.min():%H:%M:%S} UTC; "
+          f"false alarms {int(flag[~win].sum())}/{int(d[~win].notna().sum())} judged clean epochs")
 
 
 if __name__ == "__main__":

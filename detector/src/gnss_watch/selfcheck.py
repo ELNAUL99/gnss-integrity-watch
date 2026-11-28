@@ -33,6 +33,7 @@ def llh_to_ecef(lat_deg: float, lon_deg: float, h: float = 0.0) -> np.ndarray:
 
 
 BALTIC_SEED = llh_to_ecef(56.0, 20.0)   # a coarse a-priori, NOT the station's truth
+GATE_MIN_SATS, GATE_PDOP_MAX = 5, 6.0    # only judge epochs with adequate geometry (DOP gating)
 
 
 def solve_free(pr_csv: str | Path, nav_path: str | Path, system: str,
@@ -43,21 +44,38 @@ def solve_free(pr_csv: str | Path, nav_path: str | Path, system: str,
     x = np.asarray(seed_xyz, float)
     rows = {}
     for t, row in pr.iterrows():
-        xyz, n = solve_epoch(row.to_dict(), nav, t.to_pydatetime(), x, min_sats=min_sats)
+        xyz, n, pdop = solve_epoch(row.to_dict(), nav, t.to_pydatetime(), x,
+                                   min_sats=min_sats, return_dop=True)
         if xyz is not None:
             x = xyz                                   # receiver keeps its last fix
-            rows[t] = (xyz[0], xyz[1], xyz[2], n)
+            rows[t] = (xyz[0], xyz[1], xyz[2], n, pdop)
         else:
-            rows[t] = (np.nan, np.nan, np.nan, n)
-    df = pd.DataFrame.from_dict(rows, orient="index", columns=["x", "y", "z", "n_used"])
+            rows[t] = (np.nan, np.nan, np.nan, n, np.inf)
+    df = pd.DataFrame.from_dict(rows, orient="index", columns=["x", "y", "z", "n_used", "pdop"])
     df.index.name = "time"
     return df
 
 
-def disagreement(a: pd.DataFrame, b: pd.DataFrame) -> pd.Series:
-    """Distance (m) between two independent fixes, epoch by epoch."""
+def good_geometry(fix: pd.DataFrame, min_sats: int = GATE_MIN_SATS,
+                  pdop_max: float = GATE_PDOP_MAX) -> pd.Series:
+    """True where a fix has enough satellites and low enough PDOP to be judged."""
+    if "pdop" not in fix:
+        return fix["x"].notna()
+    return (fix["n_used"] >= min_sats) & (fix["pdop"] <= pdop_max) & fix["x"].notna()
+
+
+def disagreement(a: pd.DataFrame, b: pd.DataFrame, gate: bool = True) -> pd.Series:
+    """Distance (m) between two independent fixes, epoch by epoch.
+
+    With `gate`, epochs where either constellation has poor geometry are NaN
+    ("insufficient geometry") instead of being judged — no verdict beats a
+    false one.
+    """
     d = a[["x", "y", "z"]] - b[["x", "y", "z"]]
-    return np.sqrt((d ** 2).sum(axis=1, min_count=3)).rename("disagree_m")
+    out = np.sqrt((d ** 2).sum(axis=1, min_count=3)).rename("disagree_m")
+    if gate:
+        out = out.where(good_geometry(a) & good_geometry(b))
+    return out
 
 
 def threshold_from_clean(clean: pd.Series, margin: float = 1.5) -> float:

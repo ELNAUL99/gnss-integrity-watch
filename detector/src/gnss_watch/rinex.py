@@ -35,14 +35,16 @@ def fetch_rinex(station: str, day: date, tree: str = "IGS", dst_dir: Path = RAW)
     return out
 
 
-def clean_rinex(src: str | Path) -> Path:
+def clean_rinex(src: str | Path, dst: str | Path | None = None, decimate_s: int = 0) -> Path:
     """Decompress .crx.gz and strip event/malformed epochs. Returns a .clean.rnx path.
 
     Cached: if the clean file already exists and is newer than the source, reuse it.
     """
     src = Path(src)
-    tag = src.name.split("_R_")[0] + "_" + "".join(c for c in src.name if c.isdigit())[:7]
-    dst = src.with_name(f"{tag}.clean.rnx")
+    if dst is None:
+        tag = src.name.split("_R_")[0] + "_" + "".join(c for c in src.name if c.isdigit())[:7]
+        dst = src.with_name(f"{tag}.clean.rnx")
+    dst = Path(dst)
     if dst.exists() and dst.stat().st_mtime >= src.stat().st_mtime:
         return dst
 
@@ -61,7 +63,13 @@ def clean_rinex(src: str | Path) -> Path:
             except Exception:         # malformed epoch header -> drop it
                 i += 1
                 continue
-            if flag in (0, 1):        # normal epoch: header + nrec satellite lines
+            keep = True
+            if decimate_s:            # keep one epoch every `decimate_s` seconds
+                try:
+                    keep = int(float(parts[5])) % decimate_s == 0
+                except Exception:
+                    keep = True
+            if flag in (0, 1) and keep:   # normal epoch: header + nrec satellite lines
                 out.append(l)
                 out.extend(body[i + 1:i + 1 + nrec])
                 kept += 1

@@ -58,6 +58,19 @@ def _pick_eph(table: pd.DataFrame, t: datetime, max_age_h: float = 2.0):
     return table.iloc[i]
 
 
+def _healthy(e: pd.Series) -> bool:
+    """Broadcast health screening (receiver standard): any non-zero flag -> skip.
+
+    Found via live data: Galileo E14 (stranded in an eccentric orbit since 2014,
+    health=130) produced a 395 m range error and a false WARNING at WARN00DEU.
+    """
+    h = e.get("health", 0.0)
+    try:
+        return not (np.isfinite(h) and int(h) != 0)
+    except (TypeError, ValueError):
+        return True
+
+
 def _group_delay(e: pd.Series) -> float:
     """Single-frequency group delay: GPS TGD, Galileo BGD(E1,E5b)."""
     for k in ("TGD", "BGDe5b"):
@@ -103,7 +116,8 @@ def sv_pos_clock(e: pd.Series, t_sow: float, mu: float = MU) -> tuple[np.ndarray
 
 
 def solve_epoch(pr: dict[str, float], nav: dict[str, pd.DataFrame], t: datetime,
-                x0: np.ndarray, elev_mask_deg: float = 10.0, min_sats: int = 5):
+                x0: np.ndarray, elev_mask_deg: float = 10.0, min_sats: int = 5,
+                return_dop: bool = False):
     """Least-squares SPP for one epoch. Returns (xyz, n_used) or (None, n)."""
     week, sow = to_gps_sow(t)
     x = np.r_[x0, 0.0]                      # [X,Y,Z, c*dt_rx]
@@ -115,11 +129,11 @@ def solve_epoch(pr: dict[str, float], nav: dict[str, pd.DataFrame], t: datetime,
         if tbl is None:
             continue
         e = _pick_eph(tbl, t)
-        if e is None:
+        if e is None or not _healthy(e):
             continue
         sats.append((sv, P, e))
     if len(sats) < min_sats:
-        return None, len(sats)
+        return (None, len(sats), np.inf) if return_dop else (None, len(sats))
 
     for _ in range(8):
         rows, resid = [], []
@@ -143,12 +157,19 @@ def solve_epoch(pr: dict[str, float], nav: dict[str, pd.DataFrame], t: datetime,
             rows.append(np.r_[los / rho, 1.0])
             resid.append((P + C * dtsv) - (rho + x[3]))
         if len(rows) < min_sats:
-            return None, len(rows)
+            return (None, len(rows), np.inf) if return_dop else (None, len(rows))
         A = np.array(rows); b = np.array(resid)
         dx, *_ = np.linalg.lstsq(A, b, rcond=None)
         x = x + dx
         if np.linalg.norm(dx[:3]) < 1e-3:
             break
+    if return_dop:
+        try:
+            q = np.linalg.inv(A.T @ A)
+            pdop = float(np.sqrt(q[0, 0] + q[1, 1] + q[2, 2]))
+        except np.linalg.LinAlgError:
+            pdop = np.inf
+        return x[:3], len(rows), pdop
     return x[:3], len(rows)
 
 
