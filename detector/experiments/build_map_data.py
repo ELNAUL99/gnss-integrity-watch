@@ -242,7 +242,55 @@ def world_interference():
     bad = agg[(agg["count"] >= 3) & (agg["mean"] > 0.02)].copy()
     bad["level"] = np.where(bad["mean"] > 0.10, "high", "medium")
     print(f"world interference: {len(bad)} cells persistent over {len(files)} days ({files[0][-14:-4]} .. {files[-1][-14:-4]}), {int((bad.level == 'high').sum())} high")
-    return hexes(bad), f"{files[0][-14:-4]} to {files[-1][-14:-4]}"
+    return hexes(bad), f"{files[0][-14:-4]} to {files[-1][-14:-4]}", bad
+
+
+PLACES = {"Gulf of Finland": (60.0, 27.5), "Kaliningrad": (54.8, 20.0), "Baltic states": (57.0, 25.0), "Black Sea": (44.0, 34.0),
+          "Ukraine": (48.5, 35.0), "Caucasus": (42.0, 44.5), "Eastern Mediterranean": (34.5, 33.5), "Israel / Lebanon": (32.8, 35.3),
+          "Syria / Iraq": (34.5, 40.5), "Persian Gulf": (26.5, 52.5), "Red Sea": (18.5, 39.5), "Libya": (32.0, 16.0),
+          "Arctic / Murmansk": (69.0, 33.0), "Myanmar": (20.5, 96.0), "Korea": (37.6, 126.8), "Sudan": (15.5, 32.5), "Iran": (32.0, 53.0),
+          "Moscow region": (55.7, 37.6), "Volga region": (54.5, 49.0), "Central Russia": (59.0, 48.0), "Siberia": (55.0, 85.0),
+          "Irkutsk / Baikal": (52.3, 104.3), "India / Pakistan border": (31.5, 74.0), "Ethiopia": (9.0, 38.7), "Caspian Sea": (43.5, 51.0),
+          "Moldova / Romania": (47.0, 28.0), "Kaliningrad / Lithuania": (54.9, 22.2), "Myanmar coast": (16.3, 97.4)}
+
+
+def focus(st, bad, tracks, E):
+    """Keep only the main stations and ships around real conflict hotspots."""
+    hi = bad[bad.level == "high"].copy()
+    hi["par"] = [h3.cell_to_parent(h, 1) for h in hi.hex]
+    ll = np.array([h3.cell_to_latlng(h) for h in hi.hex])
+    hi["lat"], hi["lon"] = ll[:, 0], ll[:, 1]
+    g = hi.groupby("par").agg(lat=("lat", "mean"), lon=("lon", "mean"), n=("hex", "size")).reset_index()
+    g = g[g.n >= 6].sort_values("n", ascending=False)
+    regions = []
+    for r in g.itertuples():                      # merge parents closer than 600 km
+        c = (r.lat, r.lon)
+        m = next((x for x in regions if km(c, x["c"]) < 600), None)
+        if m: m["n"] += int(r.n)
+        else: regions.append(dict(c=c, n=int(r.n)))
+    regions = sorted(regions, key=lambda x: -x["n"])[:14]
+    for x in regions:
+        nm = min(PLACES, key=lambda k: km(x["c"], PLACES[k]))
+        x["name"] = nm if km(x["c"], PLACES[nm]) < 450 else "Interference hotspot"
+    ours = {s.id[:4] for s in ST.CLUSTER}
+    keep = {s["id"] for s in st if s["id"] in ours}
+    for x in regions:
+        near = sorted((km(x["c"], (s["ll"][1], s["ll"][0])), s["id"]) for s in st if s["id"] not in keep)
+        keep |= {i for d, i in near[:4] if d < 700}
+    main_st = [s for s in st if s["id"] in keep]
+    bal = lambda p: 53.0 <= p[1] <= 66.5 and 9.0 <= p[0] <= 31.5
+    per, out_tr = {}, []
+    for t in tracks:
+        p0 = (t["path"][0][1], t["path"][0][0])
+        if bal(t["path"][0]):
+            continue
+        k = min(range(len(regions)), key=lambda i: km(p0, regions[i]["c"]))
+        if km(p0, regions[k]["c"]) < 900 and per.get(k, 0) < 8:
+            per[k] = per.get(k, 0) + 1; out_tr.append(t)
+    print(f"focus: {len(regions)} conflict hotspots -> {len(main_st)} main stations (of {len(st)}), {len(out_tr)} ships (of {len(tracks)})")
+    for x in regions:
+        print(f"   {x['name']:24s} {x['n']:4d} high cells  at {x['c'][0]:.1f}, {x['c'][1]:.1f}")
+    return main_st, out_tr, [dict(name=x["name"], c=[round(x["c"][1], 2), round(x["c"][0], 2)], n=x["n"]) for x in regions]
 
 
 def main():
@@ -253,7 +301,8 @@ def main():
     F = featured(E)
     tracks = gen_tracks()
     st = stations()
-    wcells, wdates = world_interference()
+    wcells, wdates, wbad = world_interference()
+    st, tracks, regions = focus(st, wbad, tracks, E)
     bcells = hexes(cov[cov.level != "low"])
     data = dict(
         emitter=[E[1], E[0]], zone_km=F["zone_km"], locate_err_km=32,
@@ -261,7 +310,7 @@ def main():
         featured=dict(lane=[[b, a] for a, b in F["lane"]], without=[[round(b, 4), round(a, 4)] for a, b in F["without"]],
                       grounded=[F["grounded"][1], F["grounded"][0]] if F["grounded"] else None,
                       with_=[[round(b, 4), round(a, 4)] for a, b in F["with_"]], warn=[F["warn"][1], F["warn"][0]], rejoin=[F["rejoin"][1], F["rejoin"][0]]),
-        tracks=tracks, stations=st, baltic_cells=bcells, world_cells=wcells,
+        tracks=tracks, stations=st, regions=regions, baltic_cells=bcells, world_cells=wcells,
         sources=dict(baltic_cells="GPSJAM aircraft integrity, 14 Oct 2024", world_cells=f"GPSJAM aircraft integrity, {wdates} (persistent cells)",
                      stations="EUREF EPN official coordinates + IGS network", coast="Natural Earth land 1:10m / 1:50m"),
     )

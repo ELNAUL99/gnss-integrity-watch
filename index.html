@@ -12,6 +12,10 @@
 </head>
 <body>
   <div id="map"></div>
+  <div id="map2" hidden></div>
+  <div id="cut" hidden><i></i></div>
+  <div class="side left" id="sideL" hidden>Without</div>
+  <div class="side right" id="sideR" hidden>With</div>
 
   <header class="topbar">
     <div class="brand">
@@ -24,7 +28,10 @@
         <div class="track on" id="track"><div class="knob"></div></div>
         <span class="lab2 hot" id="labOn">With</span>
       </div>
-      <button class="cmp" id="cmpBtn" title="Draw both tracks: without vs with the platform">Compare</button>
+      <div class="seg tools">
+        <button id="splitBtn" title="Split screen: without | with (S)">Split</button>
+        <button id="cmpBtn" title="Comparison table and chart over time">Compare</button>
+      </div>
       <div class="seg" id="modeSeg">
         <button data-mode="ships" class="on">Ships</button>
         <button data-mode="heat">Interference</button>
@@ -53,8 +60,8 @@
     <div class="l"><span class="ship" style="background:#e2e9f3"></span> Ship, normal</div>
     <div class="l"><span class="ship" style="background:#f3b23c"></span> Warned / flagged by us</div>
     <div class="l"><span class="ship" style="background:#ff5a5f"></span> Spoofed, unaware</div>
-    <div class="l"><span class="m" style="background:#45e6a0"></span> EUREF station</div>
-    <div class="l"><span class="m" style="background:#4d8cff"></span> IGS station</div>
+    <div class="l"><span class="m" style="background:#45e6a0"></span> Main EUREF station</div>
+    <div class="l"><span class="m" style="background:#4d8cff"></span> Main IGS station</div>
     <div class="l"><span class="hex"></span> Interference (aircraft data)</div>
     <div class="src">Real: EUREF/IGS stations, GPSJAM aircraft reports, emitter location, coastline. Simulated: ship traffic and the attack sequence.</div>
   </aside>
@@ -64,6 +71,8 @@
     <input id="bar" type="range" min="0" max="1000" value="0" />
     <div class="clock" id="clock">14:00 UTC</div>
   </div>
+
+  <div id="fm" hidden><div class="fm-box"><button id="fx" title="Close (Esc)">×</button><div id="fmc"></div></div></div>
 
   <div class="loading" id="loading">Loading stations, interference and ships…</div>
 
