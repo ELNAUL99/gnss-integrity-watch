@@ -65,8 +65,9 @@ def clean_rinex(src: str | Path, dst: str | Path | None = None, decimate_s: int 
                 continue
             keep = True
             if decimate_s:            # keep one epoch every `decimate_s` seconds
-                try:
-                    keep = int(float(parts[5])) % decimate_s == 0
+                try:                  # seconds of day, so steps > 60 s work too
+                    sod = int(parts[3]) * 3600 + int(parts[4]) * 60 + int(float(parts[5]))
+                    keep = sod % decimate_s == 0
                 except Exception:
                     keep = True
             if flag in (0, 1) and keep:   # normal epoch: header + nrec satellite lines
