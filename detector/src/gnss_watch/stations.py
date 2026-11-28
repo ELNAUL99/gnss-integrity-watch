@@ -45,15 +45,18 @@ BY_ID = {s.id: s for s in CLUSTER}
 
 
 def load_surveyed_coords(station_id: str) -> tuple[float, float, float]:
-    """Return the surveyed ITRF (X, Y, Z) in metres for a station.
+    """Return the surveyed ITRF (X, Y, Z) antenna position in metres for a station.
 
-    Read from the station's own RINEX header (APPROX POSITION XYZ), which for
-    permanent IGS/EPN stations is the published a-priori position (cm level).
-    Cached in data/stations/baltic_xyz.json; can be upgraded to the exact EPN
-    SINEX value later. This is the ground truth the residual is measured against.
+    Official EPN daily SINEX coordinate (ITRF, mm-level) plus the antenna
+    height, via truth.station_truth. Falls back to the RINEX-header position
+    cached in data/stations/baltic_xyz.json (ETRS89, ~0.9 m off) if the station
+    is not in the EPN table. This is the ground truth the residual is measured against.
     """
     import json
     from pathlib import Path
+    from .truth import load_official, station_truth
+    if station_id[:4].upper() in load_official():
+        return tuple(station_truth(station_id)[0])
     path = Path(__file__).resolve().parents[2] / "data" / "stations" / "baltic_xyz.json"
     table = json.load(open(path))
     if station_id not in table:

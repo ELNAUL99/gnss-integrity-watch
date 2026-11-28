@@ -79,10 +79,14 @@ def _get(url: str, dst: Path) -> Path:
 
 
 def _truth(rnx: Path) -> np.ndarray:
-    for line in rnx.read_text(encoding="ascii", errors="replace").splitlines()[:80]:
-        if "APPROX POSITION XYZ" in line:
-            return np.array([float(v) for v in line.split()[:3]])
-    raise ValueError("no APPROX POSITION XYZ in header")
+    """Antenna position: official EPN (ITRF) + antenna offset; header only as fallback."""
+    try:
+        from .truth import station_truth
+    except ImportError:
+        from gnss_watch.truth import station_truth
+    text = rnx.read_text(encoding="ascii", errors="replace")[:20000]
+    xyz, _source = station_truth(rnx.name[:9], text)
+    return xyz
 
 
 def run_latest(station: str, step_s: int = 10, now: datetime | None = None) -> dict:
