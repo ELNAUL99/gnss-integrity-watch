@@ -19,19 +19,19 @@
       <div class="s">Interference explorer · Galileo &amp; EUREF reference network</div>
     </div>
     <div class="controls">
-      <div class="switch" id="switch" title="Toggle the system">
+      <div class="switch" id="switch" title="Toggle the platform">
         <span class="lab2" id="labOff">Without</span>
         <div class="track on" id="track"><div class="knob"></div></div>
         <span class="lab2 hot" id="labOn">With</span>
       </div>
+      <button class="cmp" id="cmpBtn" title="Draw both tracks: without vs with the platform">Compare</button>
       <div class="seg" id="modeSeg">
         <button data-mode="ships" class="on">Ships</button>
         <button data-mode="heat">Interference</button>
         <button data-mode="signal">Signal</button>
       </div>
       <div class="seg scale" id="scaleSeg">
-        <button data-scale="helsinki" class="on">Helsinki</button>
-        <button data-scale="baltic">Baltic</button>
+        <button data-scale="baltic" class="on">Baltic</button>
         <button data-scale="europe">Europe</button>
         <button data-scale="world">World</button>
       </div>
@@ -40,21 +40,32 @@
 
   <section class="status ok" id="status">
     <div class="head"><span class="d"></span> <span id="sKick">System active</span></div>
-    <h2 id="sTitle">Monitoring the Gulf</h2>
-    <p id="sBody">Reference stations watch GNSS integrity across the Baltic. Scrub the timeline to run the spoofing event, or zoom out to Europe and the world.</p>
+    <h2 id="sTitle">Normal Baltic traffic</h2>
+    <p id="sBody">Loading the Baltic…</p>
+    <ol class="steps" id="steps" hidden>
+      <li><b>① Prevent</b><span>locate the emitter, warn ships</span></li>
+      <li><b>② Detect</b><span>GPS vs Galileo flags ships inside</span></li>
+      <li><b>③ Solve</b><span>fallback navigation, reroute</span></li>
+    </ol>
   </section>
 
   <aside class="legend">
-    <div class="l"><span class="m" style="background:#45e6a0"></span> Trusted vessel / station</div>
-    <div class="l"><span class="m" style="background:#ff5a5f"></span> Spoofed / affected</div>
-    <div class="l"><span class="m" style="background:#f3b23c"></span> Interference hotspot</div>
+    <div class="l"><span class="ship" style="background:#e2e9f3"></span> Ship, normal</div>
+    <div class="l"><span class="ship" style="background:#f3b23c"></span> Warned / flagged by us</div>
+    <div class="l"><span class="ship" style="background:#ff5a5f"></span> Spoofed, unaware</div>
+    <div class="l"><span class="m" style="background:#45e6a0"></span> EUREF station</div>
+    <div class="l"><span class="m" style="background:#4d8cff"></span> IGS station</div>
+    <div class="l"><span class="hex"></span> Interference (aircraft data)</div>
+    <div class="src">Real: EUREF/IGS stations, GPSJAM aircraft reports, emitter location, coastline. Simulated: ship traffic and the attack sequence.</div>
   </aside>
 
   <div class="timeline">
-    <button class="play" id="play">&#9654;</button>
+    <button class="play" id="play">&#9208;</button>
     <input id="bar" type="range" min="0" max="1000" value="0" />
     <div class="clock" id="clock">14:00 UTC</div>
   </div>
+
+  <div class="loading" id="loading">Loading stations, interference and ships…</div>
 
   <script type="module" src="./src/app.js"></script>
 </body>
