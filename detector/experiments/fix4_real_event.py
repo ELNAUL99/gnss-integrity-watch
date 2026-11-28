@@ -93,6 +93,25 @@ def main():
                   "d_cn0_p05", "d_frac_below_30"]].round(3).to_string(index=False))
         g = df.groupby("kind")[["cn0_med", "cn0_p05", "frac_below_30", "d_cn0_p05", "d_frac_below_30"]].mean()
         print("means:\n" + g.round(3).to_string())
+    dips()
+
+
+def dips():
+    """Time-resolved: deepest 10-minute C/N0 dip vs day median, target and control."""
+    import georinex as gr
+    print("\n=== TIME-RESOLVED: deepest 10-min C/N0 dip (dB vs day median) ===")
+    for sid, (quiet, worst) in TARGETS.items():
+        for kind, days in (("quiet", quiet), ("worst", worst)):
+            for day in days:
+                d = date.fromisoformat(day)
+                out = []
+                for s in (sid, CONTROL):
+                    o = gr.load(f"data/raw/{s}_{d:%Y%j}.120s.rnx", use=["G", "E"], meas=["S1C", "C1C"])
+                    c = o["S1C"].mean(dim="sv").to_series()
+                    out.append((c.rolling(5).mean().min() - c.median(),
+                                int(o["C1C"].notnull().sum(dim="sv").min())))
+                print(f"   {sid} {day} {kind}: dip {out[0][0]:5.2f} dB, min sats {out[0][1]}, "
+                      f"vs control {out[0][0] - out[1][0]:+.2f} dB")
 
 
 if __name__ == "__main__":
