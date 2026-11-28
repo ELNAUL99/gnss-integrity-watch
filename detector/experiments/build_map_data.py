@@ -170,6 +170,7 @@ REGIONS = [  # lat0, lat1, lon0, lon1, ships, step_deg, scope
     (32, 48, -128, -119, 12, 1.4, "world"), (-25, -5, -42, -32, 10, 1.6, "world"), (0, 15, -22, -6, 10, 1.6, "world"),
     (-38, -29, 14, 32, 8, 1.6, "world"), (-38, -20, 151, 157, 8, 1.4, "world"), (-5, 5, 60, 90, 12, 2.5, "world"),
     (40, 50, -50, -15, 14, 3.0, "world"), (35, 45, 150, 175, 10, 3.0, "world"), (-10, 0, 100, 118, 8, 1.4, "world"),
+    (-20, -4, -82, -76, 8, 1.2, "world"), (5, 12, -80, -75, 6, 0.7, "world"),
 ]
 
 
@@ -251,7 +252,14 @@ PLACES = {"Gulf of Finland": (60.0, 27.5), "Kaliningrad": (54.8, 20.0), "Baltic 
           "Arctic / Murmansk": (69.0, 33.0), "Myanmar": (20.5, 96.0), "Korea": (37.6, 126.8), "Sudan": (15.5, 32.5), "Iran": (32.0, 53.0),
           "Moscow region": (55.7, 37.6), "Volga region": (54.5, 49.0), "Central Russia": (59.0, 48.0), "Siberia": (55.0, 85.0),
           "Irkutsk / Baikal": (52.3, 104.3), "India / Pakistan border": (31.5, 74.0), "Ethiopia": (9.0, 38.7), "Caspian Sea": (43.5, 51.0),
-          "Moldova / Romania": (47.0, 28.0), "Kaliningrad / Lithuania": (54.9, 22.2), "Myanmar coast": (16.3, 97.4)}
+          "Moldova / Romania": (47.0, 28.0), "Kaliningrad / Lithuania": (54.9, 22.2), "Myanmar coast": (16.3, 97.4),
+          "US–Mexico border": (30.0, -103.0), "Northern Mexico": (25.6, -107.7), "Colombia": (4.5, -74.5), "Peru (Andes)": (-13.5, -72.0),
+          "Northern Canada": (62.8, -111.3), "Caribbean": (20.0, -82.7), "West Africa": (8.0, -2.0), "Horn of Africa": (9.0, 42.0),
+          "South China Sea": (15.0, 114.0), "Australia": (-25.0, 134.0), "Kuwait / southern Iraq": (29.5, 47.8),
+          "Thailand–Cambodia border": (13.5, 103.0), "Java (Indonesia)": (-7.5, 110.5)}
+
+CONTINENTS = {"North America": (12, 75, -170, -50), "South America": (-56, 12, -82, -34), "Africa": (-35, 37, -18, 52),
+              "East Asia": (0, 55, 95, 150), "Oceania": (-48, 0, 110, 180)}
 
 
 def focus(st, bad, tracks, E):
@@ -269,6 +277,19 @@ def focus(st, bad, tracks, E):
         if m: m["n"] += int(r.n)
         else: regions.append(dict(c=c, n=int(r.n)))
     regions = sorted(regions, key=lambda x: -x["n"])[:14]
+    # plus the strongest (smaller) hotspots on every other continent, so the map is not Eurasia-only
+    allc = bad.copy()
+    allc["par"] = [h3.cell_to_parent(h, 1) for h in allc.hex]
+    ll2 = np.array([h3.cell_to_latlng(h) for h in allc.hex]); allc["lat"], allc["lon"] = ll2[:, 0], ll2[:, 1]
+    ga = allc.groupby("par").agg(lat=("lat", "mean"), lon=("lon", "mean"), n=("hex", "size")).reset_index().sort_values("n", ascending=False)
+    inbox = lambda c, b: b[0] <= c[0] <= b[1] and b[2] <= c[1] <= b[3]
+    for cname, box in CONTINENTS.items():
+        have = sum(inbox(x["c"], box) for x in regions)
+        for r in ga.itertuples():
+            c = (r.lat, r.lon)
+            if have >= 3 or r.n < 2: break
+            if inbox(c, box) and all(km(c, x["c"]) > 500 for x in regions):
+                regions.append(dict(c=c, n=int(r.n), minor=True)); have += 1
     for x in regions:
         nm = min(PLACES, key=lambda k: km(x["c"], PLACES[k]))
         x["name"] = nm if km(x["c"], PLACES[nm]) < 450 else "Interference hotspot"
@@ -276,7 +297,16 @@ def focus(st, bad, tracks, E):
     keep = {s["id"] for s in st if s["id"] in ours}
     for x in regions:
         near = sorted((km(x["c"], (s["ll"][1], s["ll"][0])), s["id"]) for s in st if s["id"] not in keep)
-        keep |= {i for d, i in near[:4] if d < 700}
+        keep |= {i for d, i in near[:4 if not x.get("minor") else 3] if d < 900}
+    # backbone: 5 well-spread stations per continent (farthest-point sampling)
+    for cname, box in CONTINENTS.items():
+        cand = [s for s in st if inbox((s["ll"][1], s["ll"][0]), box)]
+        pick = [s for s in cand if s["id"] in keep]
+        target = len(pick) + 5
+        while cand and len(pick) < min(target, len(cand)):
+            far = max((s for s in cand if s not in pick), key=lambda s: min([km((s["ll"][1], s["ll"][0]), (q["ll"][1], q["ll"][0])) for q in pick] or [1e9]), default=None)
+            if far is None: break
+            pick.append(far); keep.add(far["id"])
     main_st = [s for s in st if s["id"] in keep]
     bal = lambda p: 53.0 <= p[1] <= 66.5 and 9.0 <= p[0] <= 31.5
     per, out_tr = {}, []
@@ -285,12 +315,12 @@ def focus(st, bad, tracks, E):
         if bal(t["path"][0]):
             continue
         k = min(range(len(regions)), key=lambda i: km(p0, regions[i]["c"]))
-        if km(p0, regions[k]["c"]) < 900 and per.get(k, 0) < 8:
+        if km(p0, regions[k]["c"]) < (1500 if regions[k].get("minor") else 900) and per.get(k, 0) < (4 if regions[k].get("minor") else 5):
             per[k] = per.get(k, 0) + 1; out_tr.append(t)
     print(f"focus: {len(regions)} conflict hotspots -> {len(main_st)} main stations (of {len(st)}), {len(out_tr)} ships (of {len(tracks)})")
     for x in regions:
         print(f"   {x['name']:24s} {x['n']:4d} high cells  at {x['c'][0]:.1f}, {x['c'][1]:.1f}")
-    return main_st, out_tr, [dict(name=x["name"], c=[round(x["c"][1], 2), round(x["c"][0], 2)], n=x["n"]) for x in regions]
+    return main_st, out_tr, [dict(name=x["name"], c=[round(x["c"][1], 2), round(x["c"][0], 2)], n=x["n"], minor=bool(x.get("minor"))) for x in regions]
 
 
 def main():

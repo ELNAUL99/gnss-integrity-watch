@@ -47,6 +47,7 @@ const ICON_ATLAS = (() => {
   g.stroke(new Path2D('M32 4C40 14 41.5 22 41.5 31V57Q41.5 60.5 38 60.5H26Q22.5 60.5 22.5 57V31C22.5 22 24 14 32 4Z'));
   return c.toDataURL('image/png');
 })();
+const NO_DEPTH = { depthCompare: 'always', depthWriteEnabled: false }; // all layers flat at sea level: draw in order, never z-fight
 const ICON_MAP = { ship: { x: 0, y: 0, width: 64, height: 64, anchorY: 32, mask: true }, ghost: { x: 64, y: 0, width: 64, height: 64, anchorY: 32, mask: true } };
 const CHARSET = ' ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789·→≠±°/-:().,\'+ąćęłńóśźżĄĆĘŁŃÓŚŹŻė'.split('');
 
@@ -78,7 +79,7 @@ function tint(m) {
 const map = new maplibregl.Map({ container: 'map', style: STYLE, ...VIEWS.baltic, antialias: true, attributionControl: { compact: true } });
 map.addControl(new maplibregl.NavigationControl({ visualizePitch: true }), 'bottom-right');
 map.on('load', () => tint(map));
-const overlay = new MapboxOverlay({ interleaved: true, layers: [] });
+const overlay = new MapboxOverlay({ interleaved: false, layers: [] });
 map.addControl(overlay);
 let map2 = null, overlay2 = null, syncing = false;
 const cam = (m) => ({ center: m.getCenter(), zoom: m.getZoom(), bearing: m.getBearing(), pitch: m.getPitch() });
@@ -87,7 +88,7 @@ function ensureMap2() {
   if (map2) return;
   map2 = new maplibregl.Map({ container: 'map2', style: STYLE, ...cam(map), antialias: true, attributionControl: false });
   map2.on('load', () => tint(map2));
-  overlay2 = new MapboxOverlay({ interleaved: true, layers: [] });
+  overlay2 = new MapboxOverlay({ interleaved: false, layers: [] });
   map2.addControl(overlay2);
   link(map, map2); link(map2, map);
 }
@@ -221,12 +222,12 @@ function buildLayers(t, sys, zoom) {
       if (S.inZone || S.aground) labs.push({ p: S.ghost.p, t: 'WHAT THE CREW SEES', c: [220, 225, 235], dy: -28 });
     }
   } else {
-    D.regions.filter((r) => zoom >= 2.5 || r.n >= 45).forEach((r) => labs.push({ p: r.c, t: r.name.toUpperCase(), c: sys ? [255, 160, 150] : [170, 120, 125], dy: -18, s: 10 }));
+    D.regions.filter((r) => zoom >= 2.5 || r.n >= 45 || r.minor).forEach((r) => labs.push({ p: r.c, t: r.name.toUpperCase(), c: sys ? [255, 160, 150] : [170, 120, 125], dy: -18, s: 10 }));
   }
   L.push(new TextLayer({ id: 'labels', data: labs, getPosition: (o) => o.p, getText: (o) => o.t, getColor: (o) => [...o.c, 255], getSize: (o) => o.s || 12,
     getPixelOffset: (o) => [o.dx || 0, o.dy || 0], getTextAnchor: (o) => o.a || 'middle', fontFamily: 'IBM Plex Mono, monospace', fontWeight: 600,
     background: true, getBackgroundColor: [8, 14, 26, 215], backgroundPadding: [6, 3], characterSet: CHARSET }));
-  return L;
+  return L.map((l) => l.clone({ parameters: NO_DEPTH }));
 }
 
 /* ---------- animation ---------- */
