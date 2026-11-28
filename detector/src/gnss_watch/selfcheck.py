@@ -38,7 +38,7 @@ GATE_MIN_SATS, GATE_PDOP_MAX = 5, 6.0    # only judge epochs with adequate geome
 
 def solve_free(pr_csv: str | Path, nav_path: str | Path, system: str,
                seed_xyz: np.ndarray = BALTIC_SEED, min_sats: int = 4) -> pd.DataFrame:
-    """Per-epoch fix from one constellation, without any surveyed truth."""
+    """Per-epoch fix from one constellation, without any surveyed reference coordinates."""
     pr = pd.read_csv(pr_csv, index_col=0, parse_dates=True)
     nav = load_nav(nav_path, system)
     x = np.asarray(seed_xyz, float)

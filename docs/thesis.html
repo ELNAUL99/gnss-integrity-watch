@@ -443,6 +443,7 @@
       <li><strong>Aircraft layer bias.</strong> Aircraft avoid Russian airspace, so aircraft-derived emitter areas are biased toward the observable side and mark affected areas, not exact transmitters.</li>
       <li><strong>Synthetic RF.</strong> The jammer-type library is trained and tested on synthetic signals; an unseen jammer type is detected but may be mislabelled as the nearest known type until real sensor-node data is available.</li>
       <li><strong>Data quality.</strong> Station availability and quality vary; the public data carries no warranty, and the system reports confidence rather than certainty.</li>
+      <li><strong>File formats.</strong> One monitored station (MET300FIN) publishes in Compact RINEX 3.1, which the current decoder does not read; the monitor reports the station as unsupported rather than silently dropping it, and 7 of 8 stations were judged in the live sweep.</li>
       <li><strong>Defensive purpose.</strong> The system detects and localises interference to <em>protect</em> civil navigation and critical infrastructure. It monitors fixed, surveyed stations and public signals; it does not track individuals.</li>
       <li><strong>Attribution restraint.</strong> Source localisation (§9.2) is a sensitive capability. Any attribution must be evidence-based, clearly labelled with its confidence, and left to the appropriate authority to act on.</li>
     </ul>

@@ -1,6 +1,6 @@
 """Fix #3 — sensitivity floor. Better positioning maths, same real data.
 
-  1. Residual vs surveyed truth in three modes (LAMA00POL, 2024-10-14):
+  1. Residual vs surveyed reference coordinates in three modes (LAMA00POL, 2024-10-14):
      L1 only -> + troposphere model -> iono-free L1/L2 + troposphere
   2. Alarm thresholds re-derived from the new clean distribution
   3. Spoof-size sweep: smallest walk-off now caught (was: alarm from ~60 m)
@@ -39,7 +39,7 @@ def main():
         "L1 + troposphere": (c1, dict(tropo=True)),
         "iono-free L1/L2 + troposphere": (spp.iono_free(c1, c2), dict(tropo=True, use_tgd=False)),
     }
-    print("1. RESIDUAL VS SURVEYED TRUTH — LAMA00POL 2024-10-14 (2880 epochs)")
+    print("1. RESIDUAL VS SURVEYED REFERENCE COORDINATES — LAMA00POL 2024-10-14 (2880 epochs)")
     clean = None
     for name, (pr, kw) in modes.items():
         r = spp.residual_series(pr, NAV, T, **kw).residual_m.dropna()

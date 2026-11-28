@@ -371,9 +371,9 @@
 
   <section>
     <h2><span class="num">05</span> Live run report — what we actually ran</h2>
-    <p>We ran the complete pipeline on real data, end to end, in a single session — <strong>65.6 seconds</strong>, every position solved live (the pauses in the log are the solver working). This is the proof behind the numbers in §04: real station, real UTC day, the real signals, the detection firing, the source located, the attack labelled.</p>
-    <p class="callout"><strong>Real vs controlled:</strong> the data and the clean baseline are real (EUREF/IGS, LAMA00POL, 14 Oct 2024). The spoof is a controlled, clearly-labelled injection into that real data; the located source is a simulated emitter on the real station geometry. Nothing here is presented as a real-world event.</p>
-    <pre class="term">GNSS INTEGRITY WATCH  -  LIVE RUN SESSION
+    <p>We ran the complete pipeline on real data, end to end, in a single session — <strong>27.8 seconds</strong> (re-run on 28 Nov 2026 against the official reference coordinates), every position solved live (the pauses in the log are the solver working). This is the proof behind the numbers in §04: real station, real UTC day, the real signals, the detection firing, the source located, the attack labelled.</p>
+    <p class="callout"><strong>Real vs controlled:</strong> the data and the clean baseline are real (EUREF/IGS, LAMA00POL, 14 Oct 2024). The spoof is a controlled, clearly-labelled injection into that real data; the located source is a simulated emitter on the real station geometry. Nothing here is presented as a real-world event. The <strong>reference-layer</strong> checks and the on-board <strong>GPS-vs-Galileo</strong> check are validated directly in these runs; offshore detection by the <strong>network layer</strong> rests on real aircraft data (143 of 203 interference areas beyond station reach); ship AIS reports and on-board INS / IMU / radar are designed, not yet built.</p>
+    <pre class="term">GNSS INTEGRITY WATCH  -  LIVE RUN SESSION   (re-run 28 Nov 2026)
 [+0.0s]  session start  |  python 3.11.0  |  repo ELNAUL99/gnss-integrity-watch
  station : LAMA00POL (Lamkowko, Poland - ~90 km S of Kaliningrad)
  data day: 2024-10-14 UTC   source: EUREF/IGS archive at BKG (free, open)
@@ -381,42 +381,43 @@
 STAGE 0 - DATA PROVENANCE (real files)
  LAMA00POL_..._30S_MO.crx.gz   2.89 MB   (station recording)
  BRDC00IGS_..._MN.rnx.gz       1.22 MB   (satellite orbits)
- surveyed truth (ECEF m): X=3524523.267  Y=1329693.458  Z=5129846.189
+ surveyed reference coordinates (ECEF m, official EUREF + antenna):
+   X=3524522.606  Y=1329693.938  Z=5129846.567
 
-STAGE 1 - SIGNALS READ FROM THE STATION
+STAGE 1 - SIGNALS READ FROM THE STATION   [Reference layer: signal]
  2880 epochs (00:00:00 -> 23:59:30 UTC)
    00:00:00  C/N0 47.6 dB-Hz  sats 15 (GPS 10 + GAL 5)
    00:00:30  C/N0 48.5 dB-Hz  sats 14 (GPS  9 + GAL 5)
    00:01:00  C/N0 47.1 dB-Hz  sats 15 (GPS 10 + GAL 5)
  day: C/N0 median 48.0 dB-Hz (min 45.4) | sats median 16 (min 13)
 
-STAGE 2 - SOLVE POSITION vs SURVEYED TRUTH (live)
- [+28.7s] solved 2880 epochs
- residual: median 15.1 m | 95th 24.8 m | max 29.8 m   -> quiet, no spoofing
+STAGE 2 - SOLVE POSITION vs SURVEYED REFERENCE (live)   [Reference layer: baseline]
+ [+13.3s] solved 2880 epochs   (single-frequency demo mode)
+ residual: median 15.0 m | 95th 24.7 m | max 29.8 m   -> quiet, no spoofing
 
-STAGE 3 - INJECT CONTROLLED SPOOF + DETECT (live)
- [+30.9s] injecting 400 m walk-off at 14:00 UTC into REAL pseudoranges
- [+65.5s] verdict timeline:
+STAGE 3 - INJECT CONTROLLED SPOOF + DETECT (live)   [Reference layer: detection]
+ [+13.3s] injecting 400 m walk-off at 14:00 UTC into REAL pseudoranges
+ [+27.8s] verdict timeline:
    00:00:00 UTC  ->  CLEAR
    14:00:30 UTC  ->  DEGRADED
    14:01:00 UTC  ->  SPOOFING
    14:29:30 UTC  ->  DEGRADED
    14:30:00 UTC  ->  CLEAR
  counts: clear 2821  -  degraded 2  -  spoofing 57
- spoof window 14:01-14:29 UTC | residual median 402 m | C/N0 48.8 dB-Hz (healthy)
+ spoof window 14:01-14:29 UTC | residual median 401 m | C/N0 48.8 dB-Hz (healthy)
 
-STAGE 4 - LOCATE THE SOURCE (7 real stations, live)
+STAGE 4 - LOCATE THE SOURCE (7 real stations, live)   [Reference layer: localisation]
    LAMA00POL  -41.1 dB  (111 km)     RIGA00LVA  -50.9 dB  (320 km)
    BOGI00POL  -48.6 dB  (270 km)     SPT000SWE  -55.0 dB  (567 km)
    JOZ200POL  -49.7 dB  (312 km)     ONSA00SWE  -56.0 dB  (602 km)
    METG00FIN  -56.9 dB  (641 km)
  LOCATED source: lat 54.61, lon 20.03   (error vs true 32 km)
 
-STAGE 5 - FINGERPRINT
+STAGE 5 - FINGERPRINT   [Reference layer: attribution]
  SPOOFING | coherent walk-off (~1.3 m/s) | power medium | systems GPS
  note: C/N0 stayed healthy -> spoofing, not jamming
 
-SESSION COMPLETE  -  total 65.6s</pre>
+SESSION COMPLETE  -  total 27.8s</pre>
     <p style="font-size:0.85rem;color:var(--muted)">Reproduce it: <code>python run_session.py</code> in the repo's <code>detector/</code> folder.</p>
 
     <h3>Latest run — current data (clean baseline)</h3>
@@ -425,12 +426,14 @@ SESSION COMPLETE  -  total 65.6s</pre>
  station : METG00FIN (Metsahovi, Finland)
  data day: 2026-11-26 UTC   (most recent full day on the public archive)
  signals : 2880 epochs | C/N0 median 40.0 dB-Hz | sats median 22
- position residual vs surveyed truth: median 16 m | 95th 20 m | max 25 m
- detector verdict: CLEAR all day  ->  0 false alarms</pre>
+ reference : official EUREF coordinates + 2.035 m antenna mast   (single-frequency demo mode)
+ position residual vs surveyed reference coordinates: median 12.4 m | 95th 16.3 m | max 20.7 m
+ detector verdict: CLEAR all 2880 epochs  ->  0 false alarms</pre>
     <p class="callout"><strong>Reads the real signals, solves the position, and correctly stays silent.</strong> Daily files run ~1–2 days behind, so we now also monitor live:</p>
 
     <h3>Live network sweep — data minutes old (28 Nov 2026)</h3>
     <pre class="term">LIVE BALTIC SWEEP — started 2026-11-28 14:31:55 UTC, data 2.1-17.1 min old
+ [Reference layer + On-board check: GPS-vs-Galileo]
  reference position: official EUREF (EPN) coordinates + antenna height
  station    window (UTC)   mode             sats  C/N0  residual med/max   GPS-vs-Galileo  verdict
  METG00FIN  14:15-14:30    iono-free+tropo   23   40.4     0.9 / 2.4 m        12.6 m       CLEAR
@@ -442,6 +445,7 @@ SESSION COMPLETE  -  total 65.6s</pre>
  WARN00DEU  14:00-14:15    iono-free+tropo   24   43.8     1.6 / 4.4 m         9.2 m       CLEAR
  MET300FIN  newer file format (Compact RINEX 3.1) not yet readable
  sweep time: 54 s for 8 stations</pre>
+    <p class="callout"><strong>Cross-constellation check, live:</strong> the same sweep measures how far apart the GPS-only and Galileo-only fixes are at every station — at most 8.1–15.3 m across the 6 stations that carry both, all inside the 21 m threshold. Where a stream carries only one constellation (LAMA00POL) the check says so instead of judging. 7 of 8 stations were judged; MET300FIN's newer file format is not yet readable.</p>
     <p style="font-size:0.85rem;color:var(--muted)">Reproduce it: <code>python experiments/fix2_live.py</code>. Seconds-level latency needs a free account on the EUREF real-time (NTRIP) service.</p>
   </section>
 
@@ -674,8 +678,21 @@ SESSION COMPLETE  -  total 65.6s</pre>
     <p>Honest maturity, in the language EU/EUSPA judges use: <strong>TRL ≈ 4 — prototype validated on real data, running near-real-time (minutes).</strong> The one-liner we use out loud: <em>"a working prototype on live reference-station and aircraft data — not yet a deployed service."</em></p>
     <ul class="status-list">
       <li><span class="chip ok">Real now</span><span>Live monitoring on data minutes old; precise positioning (~2 m); aircraft layer finding <strong>real</strong> Baltic interference (matching published analysis); truth-free vessel checks; timing check; 18 unit tests.</span></li>
-      <li><span class="chip open">Not yet</span><span>Ground-level attacks are still validated by <strong>controlled injection</strong> — real ground stations didn't see the real Baltic interference. Seconds-level latency, the live OSNMA layer, real RF sensor nodes, and more clean days for the timing threshold.</span></li>
+      <li><span class="chip open">Not yet</span><span>Ground-level attacks are still validated by <strong>controlled injection</strong> — real ground stations didn't see the real Baltic interference. Seconds-level latency, the live OSNMA layer, real RF sensor nodes, and more clean days for the timing threshold. One station (MET300FIN) publishes in Compact RINEX 3.1, which our decoder can't read yet — it is reported, never silently skipped.</span></li>
     </ul>
+    <h3>What is proven — and how</h3>
+    <div class="table-scroll">
+      <table>
+        <thead><tr><th>Level of proof</th><th>What</th></tr></thead>
+        <tbody>
+          <tr><td><span class="chip ok">Real, live</span></td><td>Monitoring 7 Baltic stations on data minutes old, all clear (zero false alarms); official reference coordinates to the millimetre; GPS-vs-Galileo agreement measured live</td></tr>
+          <tr><td><span class="chip ok">Real, archived</span></td><td>Aircraft layer finding real Baltic interference (143 of 203 areas beyond station reach, matching published analysis); ground stations unaffected on 6 real heavy-interference days</td></tr>
+          <tr><td><span class="chip open">Controlled attack on real data</span></td><td>Spoofing caught from 20 m; timing attacks from 30 ns; one-antenna test 14/15; all-day jammer; source located to ~32 km; ship check caught a GPS spoof in 30 s</td></tr>
+          <tr><td><span class="chip open">Synthetic</span></td><td>Jammer-type library (98.7%) — needs real RF sensor nodes</td></tr>
+          <tr><td><span class="chip open">Designed, not built</span></td><td>Live OSNMA, ship-fleet / AIS reports, INS / IMU / radar fall-back, vehicle profiles</td></tr>
+        </tbody>
+      </table>
+    </div>
     <p>The ladder below is both the technical roadmap and the commercial handover path — free-data prototype → operator pilot → service:</p>
     <div class="table-scroll">
       <table>

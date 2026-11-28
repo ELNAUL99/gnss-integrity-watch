@@ -2,7 +2,7 @@
 
 This is the spoofing signal. We solve the receiver position from its own
 pseudoranges and the broadcast ephemeris, then compare to the station's
-surveyed truth:  residual r = || p_solved - p_surveyed ||.
+surveyed reference coordinates:  residual r = || p_solved - p_surveyed ||.
 
 On clean data r is a few metres (SPP noise). Under spoofing the pseudoranges
 are dragged to a false but self-consistent solution, so r jumps to tens or
@@ -214,7 +214,7 @@ def solve_epoch_full(pr, nav, t, x0, **kw) -> dict:
 def residual_series(prange_csv, nav_path: str | Path,
                     truth_xyz: tuple[float, float, float],
                     tropo: bool = False, use_tgd: bool = True) -> pd.DataFrame:
-    """Per-epoch position residual vs surveyed truth.
+    """Per-epoch position residual vs surveyed reference coordinates.
 
     `prange_csv` may be a CSV path or an already-loaded DataFrame (e.g. an
     iono-free combination). For iono-free input pass use_tgd=False.

@@ -8,7 +8,7 @@ data reaches us ~1-16 minutes after it was recorded instead of 1-2 days.
 For each station we take the newest 15-minute file, decimate to `step_s`
 seconds (so it parses in seconds), and run all three checks on it:
   1. jamming  : C/N0 drop vs the station's clean baseline, satellite loss
-  2. spoofing : SPP position residual vs the surveyed truth (station check)
+  2. spoofing : SPP position residual vs the surveyed reference coordinates (station check)
   3. truth-free: GPS-only vs Galileo-only disagreement (same check a ship runs)
 
 Seconds-level latency needs the real-time NTRIP stream, which requires free

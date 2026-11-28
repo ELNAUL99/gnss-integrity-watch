@@ -23,7 +23,7 @@ STATIONS = ["METG00FIN", "MET300FIN", "LAMA00POL", "JOZ200POL",
 def main():
     t0 = time.time()
     now = datetime.now(timezone.utc)
-    print(f"LIVE BALTIC SWEEP — started {now:%Y-%m-%d %H:%M:%S} UTC")
+    print(f"LIVE BALTIC SWEEP — started {now:%Y-%m-%d %H:%M:%S} UTC  [Reference layer + On-board check: GPS-vs-Galileo]")
     rows = []
     for s in STATIONS:
         try:

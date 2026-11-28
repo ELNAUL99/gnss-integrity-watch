@@ -1,7 +1,7 @@
 """Wide-area interference layer from aircraft (ADS-B), no ground truth needed.
 
 Fixes the coverage blind spot of station-only detection. Reference stations
-have surveyed truth but sit on land; interference aimed at sea lanes or at
+have surveyed reference coordinates but sit on land; interference aimed at sea lanes or at
 altitude may never reach them (our own LAMA00POL test on 14 Oct 2024 stayed
 clean on a documented heavy-interference day). Aircraft are thousands of
 moving sensors over the sea: each broadcasts its own navigation-integrity
