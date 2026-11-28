@@ -90,3 +90,21 @@ if __name__ == "__main__":
     out = inject(pr_csv, nav, (float(tx), float(ty), float(tz)),
                  datetime.fromisoformat(start))
     print(f"wrote spoofed pseudoranges -> {out}")
+
+
+def inject_time(pr: pd.DataFrame, event_start: datetime, mag_ns: float,
+                ramp_s: float = 300.0, hold_s: float = 1200.0) -> pd.DataFrame:
+    """Controlled TIME-spoofing injection (clearly labelled, not real).
+
+    A time spoofer delays every satellite's signal by the same amount, so the
+    position solution stays correct and only the receiver clock moves — the
+    attack on grid / telecom / finance timing that a position check cannot see.
+    Adds c * offset(t) to every pseudorange, with the same ramp/hold/ramp
+    profile as the position walk-off.
+    """
+    out = pr.copy()
+    for t in pr.index:
+        off_ns = offset_profile(pd.Timestamp(t).to_pydatetime(), event_start, mag_ns, ramp_s, hold_s)
+        if off_ns:
+            out.loc[t] = pr.loc[t] + C * off_ns * 1e-9
+    return out

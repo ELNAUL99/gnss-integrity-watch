@@ -13,7 +13,7 @@ try: sys.stdout.reconfigure(encoding="utf-8")
 except Exception: pass
 
 import numpy as np, pandas as pd
-from gnss_watch import spp, inject, detect, locate, fingerprint, stations
+from gnss_watch import spp, inject, detect, locate, fingerprint, stations, profiles
 
 RAW = Path("data/raw")
 NAV = RAW / "BRDC00IGS_R_20242880000_01D_MN.rnx.gz"
@@ -70,7 +70,7 @@ stamp(f"injecting 400 m walk-off at {EVENT.strftime('%H:%M')} UTC into REAL pseu
 spoof_csv = inject.inject(PR, NAV, truth, EVENT, mag_m=400.0)
 stamp("re-solving position from spoofed data ...")
 res = spp.residual_series(spoof_csv, NAV, truth).join(m[["cn0_mean_db", "n_sats"]])
-base = m.cn0_mean_db.median()
+base = profiles.get(STATION) or m.cn0_mean_db.median()   # profile from past clean data (fix #5)
 states = []
 for t, row in res.iterrows():
     em = detect.EpochMetrics(STATION, t.isoformat(), residual_m=row.residual_m,

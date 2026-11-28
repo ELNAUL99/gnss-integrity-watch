@@ -27,6 +27,7 @@ import requests
 from .rinex import clean_rinex
 from .spp import load_nav, solve_epoch
 from .selfcheck import disagreement
+from . import profiles
 from .detect import R_WARN_M, R_ALARM_M, R_WARN_IF_M, R_ALARM_IF_M, CN0_DROP_DB
 from .spp import iono_free
 
@@ -152,7 +153,8 @@ def run_latest(station: str, step_s: int = 10, now: datetime | None = None) -> d
     fe = pd.DataFrame(fixes["E"], index=pr.index, columns=cols)
     dis = disagreement(fg, fe).dropna()
 
-    base = CN0_BASELINE.get(station)
+    prof = profiles.get(station)            # learned from past clean data (fix #5)
+    base = prof.cn0_baseline_db if prof and prof.cn0_baseline_db else CN0_BASELINE.get(station)
     jam = (base is not None and np.isfinite(cn0) and base - cn0 >= CN0_DROP_DB) or nsat < 4
     worst = float(res.max()) if len(res) else np.nan
     verdict = ("JAMMING" if jam else

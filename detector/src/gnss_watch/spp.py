@@ -189,6 +189,7 @@ def solve_epoch(pr: dict[str, float], nav: dict[str, pd.DataFrame], t: datetime,
         x = x + dx
         if np.linalg.norm(dx[:3]) < 1e-3:
             break
+    solve_epoch.last_clock_m = float(x[3])          # receiver clock bias (m), see solve_epoch_full
     if return_dop:
         try:
             q = np.linalg.inv(A.T @ A)
@@ -197,6 +198,17 @@ def solve_epoch(pr: dict[str, float], nav: dict[str, pd.DataFrame], t: datetime,
             pdop = np.inf
         return x[:3], len(rows), pdop
     return x[:3], len(rows)
+
+
+def solve_epoch_full(pr, nav, t, x0, **kw) -> dict:
+    """Like solve_epoch, but also returns the receiver clock bias.
+
+    Keys: xyz (or None), clk_m (clock bias x c, metres), clk_ns, n, pdop.
+    """
+    solve_epoch.last_clock_m = np.nan
+    xyz, n, pdop = solve_epoch(pr, nav, t, x0, return_dop=True, **kw)
+    clk = solve_epoch.last_clock_m if xyz is not None else np.nan
+    return dict(xyz=xyz, clk_m=clk, clk_ns=clk / C * 1e9, n=n, pdop=pdop)
 
 
 def residual_series(prange_csv, nav_path: str | Path,
