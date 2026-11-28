@@ -215,16 +215,17 @@
       <figcaption><b>Figure 1.</b> The four-stage pipeline. Each stage is independent of the number of stations, which is what makes the system scale.</figcaption>
     </figure>
 
-    <h3 class="sub">System layers</h3>
-    <p>The four stages describe what the system does; three layers describe where its evidence comes from. Each layer has one job, chosen from what the real data showed (§7.7): aircraft observed the Baltic interference, ground stations did not, and a vessel has no independent position of its own.</p>
+    <h3 class="sub">System tiers</h3>
+    <p>The four stages describe what the system does; four tiers describe where its evidence comes from, from the coastal network down to the vessel and out to the regional picture. The tier model was developed with mentors and adapted to what the real data showed (§7.7): aircraft observed the Baltic interference, ground stations did not, and a vessel has no independent position of its own.</p>
     <div class="table-scroll">
       <table>
-        <caption><b>Table 1a.</b> System layers. Adapted from a four-layer team design; its authentication-and-timing layer is placed on board, where those checks run.</caption>
-        <thead><tr><th>Layer</th><th>Role</th><th>Evidence</th><th>Status</th></tr></thead>
+        <caption><b>Table 1a.</b> System tiers and their implementation status.</caption>
+        <thead><tr><th>Tier</th><th>Role</th><th>Evidence</th><th>Status</th></tr></thead>
         <tbody>
-          <tr><td>Network</td><td>Sees where interference is</td><td>ADS-B integrity reports from aircraft; later ship-fleet reports</td><td>Aircraft layer built</td></tr>
-          <tr><td>Reference</td><td>Proves and calibrates: confirms ground impact, sets thresholds, timing reference, source location</td><td>EUREF stations at officially determined positions</td><td>Built</td></tr>
-          <tr><td>On-board</td><td>Protects the user without a known position</td><td>GPS vs Galileo, C/N0-elevation test, clock check, OSNMA, INS</td><td>Core checks built; OSNMA and INS next</td></tr>
+          <tr><td>1 Coastal reference network</td><td>Detects, times and locates interference against surveyed reference coordinates</td><td>EUREF stations, official EPN coordinates, C/N0, clock</td><td>Built</td></tr>
+          <tr><td>2 Signal and constellation check</td><td>Checks signals without a reference position</td><td>GPS vs Galileo, C/N0-elevation test, geometry gate, OSNMA</td><td>Built except OSNMA</td></tr>
+          <tr><td>3 On-board IMU and radar fusion</td><td>Navigates safely once warned</td><td>Ship IMU, speed log, radar coast matching</td><td>Design</td></tr>
+          <tr><td>4 Fleet and regional evidence</td><td>Offshore picture, hotspot scoring, warnings; military profile receive-only</td><td>Aircraft ADS-B; later AIS and vessel integrity flags</td><td>Aircraft layer built; scoring and fleet design</td></tr>
         </tbody>
       </table>
     </div>

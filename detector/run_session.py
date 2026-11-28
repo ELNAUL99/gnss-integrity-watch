@@ -44,7 +44,7 @@ truth = stations.load_surveyed_coords(STATION)
 print(f"surveyed reference coordinates (ECEF m, official EUREF + antenna): X={truth[0]:.3f}  Y={truth[1]:.3f}  Z={truth[2]:.3f}")
 
 # ------------------------------------------------------------------- signals
-rule("STAGE 1 - SIGNALS READ FROM THE STATION (C/N0 + satellites)  [Reference layer: signal]")
+rule("STAGE 1 - SIGNALS READ FROM THE STATION (C/N0 + satellites)  [Tier 1: signal]")
 m = pd.read_csv(MET, index_col=0, parse_dates=True)
 stamp(f"loaded {len(m)} epochs ({m.index[0]} -> {m.index[-1]} UTC)")
 print("  sample (first 3 epochs):")
@@ -56,7 +56,7 @@ print(f"  day summary: C/N0 median {m.cn0_mean_db.median():.1f} dB-Hz "
       f"(min {int(m.n_sats.min())})")
 
 # --------------------------------------------------------- SPP clean residual
-rule("STAGE 2 - SOLVE POSITION vs SURVEYED REFERENCE (clean data, run live)  [Reference layer: baseline]")
+rule("STAGE 2 - SOLVE POSITION vs SURVEYED REFERENCE (clean data, run live)  [Tier 1: baseline]")
 stamp("solving single-point position for every epoch ...")
 res_clean = spp.residual_series(PR, NAV, truth)
 r = res_clean.residual_m.dropna()
@@ -65,7 +65,7 @@ print(f"  position residual: median {r.median():.1f} m | 95th {r.quantile(.95):.
       f"| max {r.max():.1f} m  -> quiet, no spoofing")
 
 # ----------------------------------------------------------- inject + detect
-rule("STAGE 3 - INJECT CONTROLLED SPOOF + DETECT (run live)  [Reference layer: detection]")
+rule("STAGE 3 - INJECT CONTROLLED SPOOF + DETECT (run live)  [Tier 1: detection]")
 stamp(f"injecting 400 m walk-off at {EVENT.strftime('%H:%M')} UTC into REAL pseudoranges ...")
 spoof_csv = inject.inject(PR, NAV, truth, EVENT, mag_m=400.0)
 stamp("re-solving position from spoofed data ...")
@@ -92,7 +92,7 @@ print(f"  spoof window {ev.index.min().strftime('%H:%M')}-{ev.index.max().strfti
       f"| residual median {ev.residual_m.median():.0f} m | C/N0 {ev.cn0_mean_db.median():.1f} dB-Hz (healthy)")
 
 # ----------------------------------------------------------------- localise
-rule("STAGE 4 - LOCATE THE SOURCE (7 real stations, run live)  [Reference layer: localisation]")
+rule("STAGE 4 - LOCATE THE SOURCE (7 real stations, run live)  [Tier 1: localisation]")
 st = locate.load_stations(Path("data/stations/baltic_xyz.json"))
 SRC = (54.70, 20.50)  # simulated emitter (Kaliningrad area) - clearly labelled
 rng = np.random.default_rng(7)
@@ -106,7 +106,7 @@ err = locate.haversine_km(*SRC, lat, lon)
 print(f"  LOCATED source: lat {lat:.2f}, lon {lon:.2f}  (error vs true {err:.0f} km)")
 
 # --------------------------------------------------------------- fingerprint
-rule("STAGE 5 - FINGERPRINT THE ATTACK  [Reference layer: attribution]")
+rule("STAGE 5 - FINGERPRINT THE ATTACK  [Tier 1: attribution]")
 fp = fingerprint.fingerprint(dict(residual_m=float(ev.residual_m.median()),
      residual_rate_m_s=1.33, cn0_during_db=float(ev.cn0_mean_db.median()),
      osnma_ok=None, systems=["GPS"]))

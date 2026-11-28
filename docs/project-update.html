@@ -291,20 +291,22 @@
       <p class="tech">Status: OSNMA reject layer <b>buildable now, ~€0</b> · fall-back guidance is advisory.</p>
     </div>
 
-    <h3>Where the data comes from — three layers</h3>
-    <p>The three stages say <em>what</em> we do; the three layers say <em>where the evidence comes from</em>. We started from our teammate's four-layer design and reshaped it around what the real data showed: aircraft saw the real Baltic interference, ground stations did not, and a ship has no known position of its own. So each layer has one clear job — <strong>the network sees it, the reference stations prove it, the on-board checks protect the user</strong>. The teammate's crypto-and-timing layer now sits inside the on-board layer, where those checks actually run.</p>
+    <h3>The architecture — four tiers</h3>
+    <p>The three stages say <em>what</em> we do; the four tiers say <em>where the evidence comes from</em> — from the coastal network, to the signal itself, to the vessel, to the regional picture. The model was shaped with our mentors around what the real data showed: aircraft saw the real Baltic interference, ground stations did not, and a ship at sea has no known position of its own. So <strong>Tier 1 proves and calibrates, Tier 2 checks the signal anywhere, Tier 3 keeps the vessel navigating, Tier 4 sees offshore and warns</strong>.</p>
     <div class="table-scroll">
       <table>
-        <thead><tr><th>Layer</th><th>Its job</th><th>What it uses</th><th>Stage</th><th>Status</th></tr></thead>
+        <thead><tr><th>Tier</th><th>Role &amp; mechanism</th><th>Key tech</th><th>Stage</th><th>Status</th></tr></thead>
         <tbody>
-          <tr><td class="code">1 · Network — <em>sees it</em></td><td>Finds <strong>where</strong> interference is, across the whole sea, from many independent observers.</td><td>Aircraft ADS-B integrity reports today; ship-fleet reports later; clustering into emitter areas</td><td>Prevent · Detect</td><td>aircraft layer <b>built</b> (143 of 203 real areas beyond station reach); fleet reports design</td></tr>
-          <tr><td class="code">2 · Reference — <em>proves it</em></td><td>Stations whose position is officially fixed to the millimetre act as the <strong>referee</strong>: confirm what reaches the ground, set every threshold, give the timing reference, locate sources.</td><td>EUREF stations, official EPN coordinates, iono-free positioning, C/N₀, clock, health &amp; geometry screening</td><td>Prevent · Detect</td><td><b>built</b>: 1.6 m accuracy, alarm from 20 m, timing from 30 ns, live (minutes)</td></tr>
-          <tr><td class="code">3 · On-board — <em>protects the user</em></td><td>Each ship, truck or drone checks itself with <strong>no known position needed</strong>, and falls back safely when warned.</td><td>GPS vs Galileo, one-antenna C/N₀ test, clock check, OSNMA authentication, INS / map-matching</td><td>Detect · Solve</td><td>GPS-vs-Galileo, one-antenna test, geometry gating <b>built</b>; OSNMA free next; INS / map-matching design</td></tr>
+          <tr><td class="code">Tier 1 · Coastal Reference Network</td><td>Coastal EUREF stations compared continuously with their <strong>surveyed reference coordinates</strong> (official, mm-level). C/N₀ drop → jamming; position jump with healthy signal → spoofing; clock pulled while position is normal → timing attack. Locates the emitter from the severity gradient and fingerprints the attack.</td><td>EUREF RINEX, iono-free + troposphere positioning, broadcast orbits, C/N₀, clock, health screening</td><td>Prevent · Detect</td><td><b>Built, real data:</b> 1.6 m accuracy; alarm from 20 m; timing from 30 ns; spoof caught in 30 s and located to ~32 km (controlled); 7 stations live, data 2–17 min old, 0 false alarms</td></tr>
+          <tr><td class="code">Tier 2 · Signal &amp; Constellation Check</td><td>Checks the signals themselves, with no reference position: GPS-vs-Galileo agreement, the one-antenna test (signal strength must follow satellite elevation), geometry gate that blocks alerts caused by poor satellite geometry; Galileo OSNMA authentication on E1B-capable receivers.</td><td>GPS/Galileo split fixes, C/N₀ vs elevation, PDOP gate, OSNMA (OSNMAlib), multi-frequency</td><td>Detect · Solve</td><td><b>Built:</b> GPS-vs-Galileo (caught a GPS spoof in 30 s, 0 false alarms; measured live on 6 stations), one-antenna test (14/15, 0 false alarms), geometry gate. <b>Next:</b> OSNMA</td></tr>
+          <tr><td class="code">Tier 3 · On-board IMU &amp; Radar Fusion</td><td>Once warned, the vessel isolates GNSS from ECDIS / autopilot and navigates on its existing gyro, accelerometer and speed log from the last trusted fix (minutes to tens of minutes), anchored by marine-radar coast matching.</td><td>Ship IMU, speed log, marine radar</td><td>Solve</td><td><b>Design</b> — needs vessel sensor integration (Phase 1)</td></tr>
+          <tr><td class="code">Tier 4 · Fleet &amp; Regional Evidence</td><td><strong>Phase 0:</strong> open aircraft ADS-B integrity reports + Tier 1 alerts (+ AIS position jumps) give offshore visibility. <strong>Phase 1:</strong> vessels send integrity flags; an evidence score rates hotspots Suspected / Confirmed and pushes geofenced warnings. Military profile is <strong>receive-only</strong> (never transmits).</td><td>ADS-B (GPSJAM), clustering, AIS, evidence score, geofenced API</td><td>Prevent · Detect · Solve</td><td><b>Built:</b> aircraft layer (143 of 203 real interference areas beyond station reach; emitter areas match published analysis). <b>Design:</b> AIS, evidence score, fleet telemetry</td></tr>
         </tbody>
       </table>
     </div>
+    <p style="font-size:0.9rem"><strong>Evidence score (design, to be calibrated).</strong> Each tier contributes normalised evidence (0–1); an alert needs the geometry gate to pass <em>and</em> evidence above a threshold. Context (distance offshore, proximity to known interference zones) lowers the threshold rather than adding evidence, so zero physical evidence can never raise an alert. Weights and thresholds will be fitted on operator-pilot data; today's detector runs the explainable rules measured above.</p>
     <p><strong>Vehicle Profile Selector (Ship · Truck · Train · Drone).</strong> Picking an asset type auto-configures detection thresholds, physical movement constraints (trucks stay on roads, trains on tracks, drones obey acceleration limits) and fallback actions — so one platform serves many industries out of the box. <em>Design / demo feature.</em></p>
-    <p class="callout"><strong>Honest build line:</strong> built and tested on real data today = the <strong>network layer</strong> from aircraft, the whole <strong>reference layer</strong> (precise positioning against official coordinates, C/N₀, timing check, health screening, source-finding, fingerprinting), and the core <strong>on-board checks</strong> (GPS-vs-Galileo, one-antenna C/N₀ test, geometry gating). Still <strong>design / roadmap</strong>: ship-fleet reports, live OSNMA, INS dead-reckoning and map-matching, and the vehicle profiles.</p>
+    <p class="callout"><strong>Honest build line:</strong> built and tested on real data today = all of <strong>Tier 1</strong> (precise positioning against official coordinates, C/N₀, timing check, health screening, source-finding, fingerprinting), <strong>Tier 2</strong> except OSNMA (GPS-vs-Galileo, one-antenna test, geometry gate), and the aircraft part of <strong>Tier 4</strong>. Still <strong>design / roadmap</strong>: OSNMA, all of Tier 3 (IMU / radar), AIS, the evidence score, fleet telemetry and the vehicle profiles.</p>
 
     <h3>Why prevent beats fixing one-by-one — the cost case</h3>
     <p>Fixing interference incident-by-incident is reactive and recurring: every event means diversions, port and grid disruption, investigations and lost trust — and it never stops the next one. Preventing is a single software layer on stations Europe already funds, covering the whole region at once.</p>
@@ -372,7 +374,7 @@
   <section>
     <h2><span class="num">05</span> Live run report — what we actually ran</h2>
     <p>We ran the complete pipeline on real data, end to end, in a single session — <strong>27.8 seconds</strong> (re-run on 28 Nov 2026 against the official reference coordinates), every position solved live (the pauses in the log are the solver working). This is the proof behind the numbers in §04: real station, real UTC day, the real signals, the detection firing, the source located, the attack labelled.</p>
-    <p class="callout"><strong>Real vs controlled:</strong> the data and the clean baseline are real (EUREF/IGS, LAMA00POL, 14 Oct 2024). The spoof is a controlled, clearly-labelled injection into that real data; the located source is a simulated emitter on the real station geometry. Nothing here is presented as a real-world event. The <strong>reference-layer</strong> checks and the on-board <strong>GPS-vs-Galileo</strong> check are validated directly in these runs; offshore detection by the <strong>network layer</strong> rests on real aircraft data (143 of 203 interference areas beyond station reach); ship AIS reports and on-board INS / IMU / radar are designed, not yet built.</p>
+    <p class="callout"><strong>Real vs controlled:</strong> the data and the clean baseline are real (EUREF/IGS, LAMA00POL, 14 Oct 2024). The spoof is a controlled, clearly-labelled injection into that real data; the located source is a simulated emitter on the real station geometry. Nothing here is presented as a real-world event. <strong>Tier 1</strong> and the <strong>Tier 2</strong> GPS-vs-Galileo check are validated directly in these runs; offshore detection in <strong>Tier 4</strong> rests on real aircraft data (143 of 203 interference areas beyond station reach); AIS reports and the Tier 3 IMU / radar fall-back are designed, not yet built.</p>
     <pre class="term">GNSS INTEGRITY WATCH  -  LIVE RUN SESSION   (re-run 28 Nov 2026)
 [+0.0s]  session start  |  python 3.11.0  |  repo ELNAUL99/gnss-integrity-watch
  station : LAMA00POL (Lamkowko, Poland - ~90 km S of Kaliningrad)
@@ -384,18 +386,18 @@ STAGE 0 - DATA PROVENANCE (real files)
  surveyed reference coordinates (ECEF m, official EUREF + antenna):
    X=3524522.606  Y=1329693.938  Z=5129846.567
 
-STAGE 1 - SIGNALS READ FROM THE STATION   [Reference layer: signal]
+STAGE 1 - SIGNALS READ FROM THE STATION   [Tier 1: signal]
  2880 epochs (00:00:00 -> 23:59:30 UTC)
    00:00:00  C/N0 47.6 dB-Hz  sats 15 (GPS 10 + GAL 5)
    00:00:30  C/N0 48.5 dB-Hz  sats 14 (GPS  9 + GAL 5)
    00:01:00  C/N0 47.1 dB-Hz  sats 15 (GPS 10 + GAL 5)
  day: C/N0 median 48.0 dB-Hz (min 45.4) | sats median 16 (min 13)
 
-STAGE 2 - SOLVE POSITION vs SURVEYED REFERENCE (live)   [Reference layer: baseline]
+STAGE 2 - SOLVE POSITION vs SURVEYED REFERENCE (live)   [Tier 1: baseline]
  [+13.3s] solved 2880 epochs   (single-frequency demo mode)
  residual: median 15.0 m | 95th 24.7 m | max 29.8 m   -> quiet, no spoofing
 
-STAGE 3 - INJECT CONTROLLED SPOOF + DETECT (live)   [Reference layer: detection]
+STAGE 3 - INJECT CONTROLLED SPOOF + DETECT (live)   [Tier 1: detection]
  [+13.3s] injecting 400 m walk-off at 14:00 UTC into REAL pseudoranges
  [+27.8s] verdict timeline:
    00:00:00 UTC  ->  CLEAR
@@ -406,14 +408,14 @@ STAGE 3 - INJECT CONTROLLED SPOOF + DETECT (live)   [Reference layer: detection]
  counts: clear 2821  -  degraded 2  -  spoofing 57
  spoof window 14:01-14:29 UTC | residual median 401 m | C/N0 48.8 dB-Hz (healthy)
 
-STAGE 4 - LOCATE THE SOURCE (7 real stations, live)   [Reference layer: localisation]
+STAGE 4 - LOCATE THE SOURCE (7 real stations, live)   [Tier 1: localisation]
    LAMA00POL  -41.1 dB  (111 km)     RIGA00LVA  -50.9 dB  (320 km)
    BOGI00POL  -48.6 dB  (270 km)     SPT000SWE  -55.0 dB  (567 km)
    JOZ200POL  -49.7 dB  (312 km)     ONSA00SWE  -56.0 dB  (602 km)
    METG00FIN  -56.9 dB  (641 km)
  LOCATED source: lat 54.61, lon 20.03   (error vs true 32 km)
 
-STAGE 5 - FINGERPRINT   [Reference layer: attribution]
+STAGE 5 - FINGERPRINT   [Tier 1: attribution]
  SPOOFING | coherent walk-off (~1.3 m/s) | power medium | systems GPS
  note: C/N0 stayed healthy -> spoofing, not jamming
 
@@ -433,7 +435,7 @@ SESSION COMPLETE  -  total 27.8s</pre>
 
     <h3>Live network sweep — data minutes old (28 Nov 2026)</h3>
     <pre class="term">LIVE BALTIC SWEEP — started 2026-11-28 14:31:55 UTC, data 2.1-17.1 min old
- [Reference layer + On-board check: GPS-vs-Galileo]
+ [Tier 1 coastal reference + Tier 2 GPS-vs-Galileo check]
  reference position: official EUREF (EPN) coordinates + antenna height
  station    window (UTC)   mode             sats  C/N0  residual med/max   GPS-vs-Galileo  verdict
  METG00FIN  14:15-14:30    iono-free+tropo   23   40.4     0.9 / 2.4 m        12.6 m       CLEAR
@@ -445,7 +447,7 @@ SESSION COMPLETE  -  total 27.8s</pre>
  WARN00DEU  14:00-14:15    iono-free+tropo   24   43.8     1.6 / 4.4 m         9.2 m       CLEAR
  MET300FIN  newer file format (Compact RINEX 3.1) not yet readable
  sweep time: 54 s for 8 stations</pre>
-    <p class="callout"><strong>Cross-constellation check, live:</strong> the same sweep measures how far apart the GPS-only and Galileo-only fixes are at every station — at most 8.1–15.3 m across the 6 stations that carry both, all inside the 21 m threshold. Where a stream carries only one constellation (LAMA00POL) the check says so instead of judging. 7 of 8 stations were judged; MET300FIN's newer file format is not yet readable.</p>
+    <p class="callout"><strong>Tier 2 cross-constellation check, live:</strong> the same sweep measures how far apart the GPS-only and Galileo-only fixes are at every station — at most 8.1–15.3 m across the 6 stations that carry both, all inside the 21 m threshold. Where a stream carries only one constellation (LAMA00POL) the check says so instead of judging. 7 of 8 stations were judged; MET300FIN's newer file format is not yet readable.</p>
     <p style="font-size:0.85rem;color:var(--muted)">Reproduce it: <code>python experiments/fix2_live.py</code>. Seconds-level latency needs a free account on the EUREF real-time (NTRIP) service.</p>
   </section>
 
