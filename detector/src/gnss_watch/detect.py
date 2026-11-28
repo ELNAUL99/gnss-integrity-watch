@@ -29,6 +29,9 @@ class State(str, Enum):
 # so a quiet day never false-alarms.
 R_WARN_M = 35.0       # position residual warning (m) - just above clean max
 R_ALARM_M = 60.0      # position residual alarm (m)  - unambiguous spoof
+# Iono-free L1/L2 + troposphere mode (fix #3): clean LAMA max 9.4 m -> x1.25 / x2
+R_WARN_IF_M = 12.0
+R_ALARM_IF_M = 19.0
 CN0_DROP_DB = 6.0     # mean C/N0 drop vs baseline that flags jamming
 DCLK_NS = 50.0        # clock-bias jump (ns) that flags timing anomaly
 

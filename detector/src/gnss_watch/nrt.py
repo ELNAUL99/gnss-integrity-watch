@@ -27,7 +27,8 @@ import requests
 from .rinex import clean_rinex
 from .spp import load_nav, solve_epoch
 from .selfcheck import disagreement
-from .detect import R_WARN_M, R_ALARM_M, CN0_DROP_DB
+from .detect import R_WARN_M, R_ALARM_M, R_WARN_IF_M, R_ALARM_IF_M, CN0_DROP_DB
+from .spp import iono_free
 
 NRT = Path(__file__).resolve().parents[2] / "data" / "nrt"
 HR = "https://igs.bkg.bund.de/root_ftp/IGS/highrate/{y}/{d:03d}/{h}/"
@@ -120,6 +121,16 @@ def run_latest(station: str, step_s: int = 10, now: datetime | None = None) -> d
     truth = _truth(rnx)
     navs = {s: load_nav(nav_path, s) for s in ("G", "E")}
     pr = pr_all
+    # precise mode for the station check: GPS iono-free L1/L2 + troposphere
+    gps_l1 = pr_all[[c for c in pr_all.columns if str(c).startswith("G")]]
+    gps_if = None
+    if "C2W" in obs:
+        l2 = obs["C2W"].to_pandas()
+        l2 = l2[[c for c in l2.columns if str(c).startswith("G")]]
+        if l2.notnull().any().sum() >= 5:
+            gps_if = iono_free(gps_l1, l2)
+    mode = "iono-free+tropo" if gps_if is not None else "L1"
+    warn_m, alarm_m = (R_WARN_IF_M, R_ALARM_IF_M) if gps_if is not None else (R_WARN_M, R_ALARM_M)
     res, fixes = [], {"G": [], "E": []}
     for t in pr.index:
         row = pr.loc[t]
@@ -128,7 +139,12 @@ def run_latest(station: str, step_s: int = 10, now: datetime | None = None) -> d
             xyz, n, pdop = solve_epoch(sub, navs[s], pd.Timestamp(t).to_pydatetime(), truth,
                                        min_sats=5 if s == "G" else 4, return_dop=True)
             fixes[s].append(np.r_[xyz, n, pdop] if xyz is not None else np.r_[np.full(3, np.nan), n, np.inf])
-        g = fixes["G"][-1][:3]
+        if gps_if is not None:                    # station residual in precise mode
+            gx, _ = solve_epoch(gps_if.loc[t].to_dict(), navs["G"], pd.Timestamp(t).to_pydatetime(),
+                                truth, tropo=True, use_tgd=False)
+            g = gx if gx is not None else np.full(3, np.nan)
+        else:
+            g = fixes["G"][-1][:3]
         res.append(np.linalg.norm(g - truth) if np.isfinite(g).all() else np.nan)
     res = pd.Series(res, index=pr.index).dropna()
     cols = ["x", "y", "z", "n_used", "pdop"]
@@ -140,13 +156,13 @@ def run_latest(station: str, step_s: int = 10, now: datetime | None = None) -> d
     jam = (base is not None and np.isfinite(cn0) and base - cn0 >= CN0_DROP_DB) or nsat < 4
     worst = float(res.max()) if len(res) else np.nan
     verdict = ("JAMMING" if jam else
-               "SPOOFING" if worst >= R_ALARM_M else
-               "WARNING" if (worst >= R_WARN_M or (len(dis) and dis.max() > GAL_GPS_THRESH_M)) else
+               "SPOOFING" if worst >= alarm_m else
+               "WARNING" if (worst >= warn_m or (len(dis) and dis.max() > GAL_GPS_THRESH_M)) else
                "CLEAR")
     end = times.max().to_pydatetime().replace(tzinfo=timezone.utc)
     return dict(station=station, window=f"{times.min():%H:%M:%S}-{end:%H:%M:%S} UTC",
                 posted=f"{posted:%H:%M} UTC", data_age_min=round((now - end).total_seconds() / 60, 1),
-                epochs=len(times), sats=nsat, cn0=round(cn0, 1), cn0_baseline=base,
+                epochs=len(times), sats=nsat, mode=mode, cn0=round(cn0, 1), cn0_baseline=base,
                 residual_med_m=round(float(res.median()), 1) if len(res) else None,
                 residual_max_m=round(worst, 1) if len(res) else None,
                 gps_gal_med_m=round(float(dis.median()), 1) if len(dis) else None,

@@ -31,7 +31,7 @@ def main():
         except Exception as e:                       # one bad file must not stop the sweep
             rows.append(dict(station=s, verdict=f"error: {type(e).__name__}"))
     df = pd.DataFrame(rows)
-    cols = ["station", "window", "data_age_min", "sats", "cn0", "residual_med_m",
+    cols = ["station", "window", "data_age_min", "mode", "sats", "cn0", "residual_med_m",
             "residual_max_m", "gps_gal_max_m", "verdict"]
     print(df[[c for c in cols if c in df]].to_string(index=False))
     ages = df["data_age_min"].dropna() if "data_age_min" in df else []

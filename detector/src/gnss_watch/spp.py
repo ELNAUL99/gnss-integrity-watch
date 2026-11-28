@@ -27,6 +27,30 @@ OMEGA_E = 7.2921151467e-5   # earth rotation rate (rad/s)
 C = 299_792_458.0           # speed of light (m/s)
 F_REL = -4.442807633e-10    # relativistic clock constant
 GPS_EPOCH = datetime(1980, 1, 6)
+F_L1, F_L2, F_L5 = 1575.42e6, 1227.60e6, 1176.45e6     # Hz (Galileo E1 = L1, E5a = L5)
+
+
+def iono_free(p1: pd.DataFrame, p2: pd.DataFrame, f1: float = F_L1, f2: float = F_L2) -> pd.DataFrame:
+    """Ionosphere-free pseudorange: removes the first-order ionospheric delay.
+
+    P_IF = (f1^2 P1 - f2^2 P2) / (f1^2 - f2^2). The broadcast clock is referenced
+    to this combination, so no single-frequency group delay (TGD) is applied.
+    """
+    a, b = f1 ** 2, f2 ** 2
+    common = p1.columns.intersection(p2.columns)
+    return (a * p1[common] - b * p2[common]) / (a - b)
+
+
+def tropo_delay(rx: np.ndarray, elev_rad: float) -> float:
+    """Saastamoinen zenith delay (standard atmosphere) x Black-Eisner mapping (m)."""
+    x, y, z = rx
+    lat = np.arctan2(z, np.hypot(x, y))
+    h = max(np.linalg.norm(rx) - 6371000.0, 0.0)              # rough height (m)
+    press = 1013.25 * (1 - 2.2557e-5 * h) ** 5.2568            # hPa
+    zhd = 0.0022768 * press / (1 - 0.00266 * np.cos(2 * lat) - 0.00028 * h / 1000)
+    zwd = 0.1                                                  # nominal wet delay (m)
+    m = 1.001 / np.sqrt(0.002001 + np.sin(elev_rad) ** 2)
+    return (zhd + zwd) * m
 
 
 def to_gps_sow(t: datetime) -> tuple[int, float]:
@@ -80,7 +104,8 @@ def _group_delay(e: pd.Series) -> float:
     return 0.0
 
 
-def sv_pos_clock(e: pd.Series, t_sow: float, mu: float = MU) -> tuple[np.ndarray, float, float]:
+def sv_pos_clock(e: pd.Series, t_sow: float, mu: float = MU,
+                 use_tgd: bool = True) -> tuple[np.ndarray, float, float]:
     """SV ECEF position (m), clock bias (s), and eccentric anomaly Ek."""
     A = e["sqrtA"] ** 2
     n0 = np.sqrt(mu / A**3)
@@ -111,13 +136,13 @@ def sv_pos_clock(e: pd.Series, t_sow: float, mu: float = MU) -> tuple[np.ndarray
     toc_sow = to_gps_sow(e.name.to_pydatetime())[1]
     dtc = t_sow - toc_sow
     dtsv = (e["SVclockBias"] + e["SVclockDrift"] * dtc + e["SVclockDriftRate"] * dtc**2
-            + F_REL * ecc * e["sqrtA"] * np.sin(Ek) - _group_delay(e))
+            + F_REL * ecc * e["sqrtA"] * np.sin(Ek) - (_group_delay(e) if use_tgd else 0.0))
     return np.array([x, y, z]), dtsv, Ek
 
 
 def solve_epoch(pr: dict[str, float], nav: dict[str, pd.DataFrame], t: datetime,
                 x0: np.ndarray, elev_mask_deg: float = 10.0, min_sats: int = 5,
-                return_dop: bool = False):
+                return_dop: bool = False, tropo: bool = False, use_tgd: bool = True):
     """Least-squares SPP for one epoch. Returns (xyz, n_used) or (None, n)."""
     week, sow = to_gps_sow(t)
     x = np.r_[x0, 0.0]                      # [X,Y,Z, c*dt_rx]
@@ -141,7 +166,7 @@ def solve_epoch(pr: dict[str, float], nav: dict[str, pd.DataFrame], t: datetime,
         for sv, P, e in sats:
             tau = P / C
             t_tx = sow - tau
-            sp, dtsv, _ = sv_pos_clock(e, t_tx, MU_BY_SYS.get(sv[0], MU))
+            sp, dtsv, _ = sv_pos_clock(e, t_tx, MU_BY_SYS.get(sv[0], MU), use_tgd)
             theta = OMEGA_E * tau                         # Sagnac (earth rotation)
             R = np.array([[ np.cos(theta), np.sin(theta), 0],
                           [-np.sin(theta), np.cos(theta), 0],
@@ -155,7 +180,8 @@ def solve_epoch(pr: dict[str, float], nav: dict[str, pd.DataFrame], t: datetime,
             if elev < elev_mask_deg:
                 continue
             rows.append(np.r_[los / rho, 1.0])
-            resid.append((P + C * dtsv) - (rho + x[3]))
+            trop = tropo_delay(rx, np.radians(elev)) if tropo else 0.0
+            resid.append((P + C * dtsv) - (rho + trop + x[3]))
         if len(rows) < min_sats:
             return (None, len(rows), np.inf) if return_dop else (None, len(rows))
         A = np.array(rows); b = np.array(resid)
@@ -173,15 +199,22 @@ def solve_epoch(pr: dict[str, float], nav: dict[str, pd.DataFrame], t: datetime,
     return x[:3], len(rows)
 
 
-def residual_series(prange_csv: str | Path, nav_path: str | Path,
-                    truth_xyz: tuple[float, float, float]) -> pd.DataFrame:
-    """Per-epoch position residual vs surveyed truth."""
-    pr = pd.read_csv(prange_csv, index_col=0, parse_dates=True)
+def residual_series(prange_csv, nav_path: str | Path,
+                    truth_xyz: tuple[float, float, float],
+                    tropo: bool = False, use_tgd: bool = True) -> pd.DataFrame:
+    """Per-epoch position residual vs surveyed truth.
+
+    `prange_csv` may be a CSV path or an already-loaded DataFrame (e.g. an
+    iono-free combination). For iono-free input pass use_tgd=False.
+    """
+    pr = (prange_csv if isinstance(prange_csv, pd.DataFrame)
+          else pd.read_csv(prange_csv, index_col=0, parse_dates=True))
     nav = load_gps_nav(nav_path)
     truth = np.array(truth_xyz)
     out = {}
     for t, row in pr.iterrows():
-        xyz, n = solve_epoch(row.to_dict(), nav, t.to_pydatetime(), truth)
+        xyz, n = solve_epoch(row.to_dict(), nav, t.to_pydatetime(), truth,
+                             tropo=tropo, use_tgd=use_tgd)
         out[t] = (np.linalg.norm(xyz - truth) if xyz is not None else np.nan, n)
     df = pd.DataFrame.from_dict(out, orient="index", columns=["residual_m", "n_used"])
     df.index.name = "time"
