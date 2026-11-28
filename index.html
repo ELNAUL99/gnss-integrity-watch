@@ -1,0 +1,72 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+  <title>GNSS Integrity Watch</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Chakra+Petch:wght@500;600;700&family=IBM+Plex+Mono:wght@400;500;600&family=IBM+Plex+Sans:wght@400;500;600&display=swap" />
+  <link rel="stylesheet" href="https://unpkg.com/maplibre-gl@4.7.1/dist/maplibre-gl.css" />
+  <script type="module" crossorigin src="./assets/index-x1aLmLu4.js"></script>
+  <link rel="stylesheet" crossorigin href="./assets/index-D9kp5va8.css">
+</head>
+<body>
+  <div id="map"></div>
+
+  <header class="topbar">
+    <div class="brand">
+      <div class="t"><span class="pip"></span> GNSS Integrity Watch</div>
+      <div class="s">Interference explorer · Galileo &amp; EUREF reference network</div>
+    </div>
+    <div class="controls">
+      <div class="switch" id="switch" title="Toggle the platform">
+        <span class="lab2" id="labOff">Without</span>
+        <div class="track on" id="track"><div class="knob"></div></div>
+        <span class="lab2 hot" id="labOn">With</span>
+      </div>
+      <button class="cmp" id="cmpBtn" title="Draw both tracks: without vs with the platform">Compare</button>
+      <div class="seg" id="modeSeg">
+        <button data-mode="ships" class="on">Ships</button>
+        <button data-mode="heat">Interference</button>
+        <button data-mode="signal">Signal</button>
+      </div>
+      <div class="seg scale" id="scaleSeg">
+        <button data-scale="baltic" class="on">Baltic</button>
+        <button data-scale="europe">Europe</button>
+        <button data-scale="world">World</button>
+      </div>
+    </div>
+  </header>
+
+  <section class="status ok" id="status">
+    <div class="head"><span class="d"></span> <span id="sKick">System active</span></div>
+    <h2 id="sTitle">Normal Baltic traffic</h2>
+    <p id="sBody">Loading the Baltic…</p>
+    <ol class="steps" id="steps" hidden>
+      <li><b>① Prevent</b><span>locate the emitter, warn ships</span></li>
+      <li><b>② Detect</b><span>GPS vs Galileo flags ships inside</span></li>
+      <li><b>③ Solve</b><span>fallback navigation, reroute</span></li>
+    </ol>
+  </section>
+
+  <aside class="legend">
+    <div class="l"><span class="ship" style="background:#e2e9f3"></span> Ship, normal</div>
+    <div class="l"><span class="ship" style="background:#f3b23c"></span> Warned / flagged by us</div>
+    <div class="l"><span class="ship" style="background:#ff5a5f"></span> Spoofed, unaware</div>
+    <div class="l"><span class="m" style="background:#45e6a0"></span> EUREF station</div>
+    <div class="l"><span class="m" style="background:#4d8cff"></span> IGS station</div>
+    <div class="l"><span class="hex"></span> Interference (aircraft data)</div>
+    <div class="src">Real: EUREF/IGS stations, GPSJAM aircraft reports, emitter location, coastline. Simulated: ship traffic and the attack sequence.</div>
+  </aside>
+
+  <div class="timeline">
+    <button class="play" id="play">&#9208;</button>
+    <input id="bar" type="range" min="0" max="1000" value="0" />
+    <div class="clock" id="clock">14:00 UTC</div>
+  </div>
+
+  <div class="loading" id="loading">Loading stations, interference and ships…</div>
+
+</body>
+</html>
