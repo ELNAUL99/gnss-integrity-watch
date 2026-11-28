@@ -81,3 +81,56 @@ def disagreement(a: pd.DataFrame, b: pd.DataFrame, gate: bool = True) -> pd.Seri
 def threshold_from_clean(clean: pd.Series, margin: float = 1.5) -> float:
     """Alarm level set from the clean distribution: 99.5th percentile x margin."""
     return float(np.nanpercentile(clean.dropna(), 99.5) * margin)
+
+
+# ---------------------------------------------------------------------------
+# Single-source ("too close to be a satellite") signature — fix #6
+# Real satellites are spread across the sky and their C/N0 follows elevation
+# (high = strong, low = weak). A spoofer transmits every satellite from ONE
+# antenna, so C/N0 comes out flat and loses its link to elevation. Measurable
+# from RINEX C/N0 alone; needs only a rough position (km level), not truth.
+# ---------------------------------------------------------------------------
+def elevations(times, svs, nav: dict, rx_xyz: np.ndarray) -> pd.DataFrame:
+    """Elevation (deg) of each satellite at each epoch, from broadcast orbits."""
+    from .spp import sv_pos_clock, to_gps_sow, _pick_eph, MU_BY_SYS, MU
+    up = rx_xyz / np.linalg.norm(rx_xyz)
+    out = pd.DataFrame(index=times, columns=svs, dtype=float)
+    for t in times:
+        tt = pd.Timestamp(t).to_pydatetime()
+        _, sow = to_gps_sow(tt)
+        for sv in svs:
+            tbl = nav.get(sv)
+            e = _pick_eph(tbl, tt) if tbl is not None else None
+            if e is None:
+                continue
+            sp, _, _ = sv_pos_clock(e, sow, MU_BY_SYS.get(sv[0], MU))
+            los = sp - rx_xyz
+            out.at[t, sv] = np.degrees(np.arcsin(np.dot(los / np.linalg.norm(los), up)))
+    return out
+
+
+def single_source_stats(cn0: pd.DataFrame, elev: pd.DataFrame, min_elev: float = 10.0,
+                        min_sats: int = 6) -> pd.DataFrame:
+    """Per epoch: correlation of C/N0 with elevation, and C/N0 spread across satellites."""
+    rows = {}
+    for t in cn0.index:
+        c, e = cn0.loc[t], elev.loc[t] if t in elev.index else None
+        if e is None:
+            continue
+        ok = c.notna() & e.notna() & (e >= min_elev)
+        if ok.sum() < min_sats:
+            rows[t] = (np.nan, np.nan, int(ok.sum()))
+            continue
+        rows[t] = (float(np.corrcoef(c[ok].astype(float), e[ok].astype(float))[0, 1]),
+                   float(c[ok].std()), int(ok.sum()))
+    return pd.DataFrame.from_dict(rows, orient="index", columns=["corr", "spread_db", "n"])
+
+
+# thresholds learned on the clean LAMA00POL day (min corr 0.79, min spread 3.2 dB)
+SINGLE_SOURCE_CORR, SINGLE_SOURCE_SPREAD_DB = 0.49, 1.6
+
+
+def single_source_flag(stats: pd.DataFrame, corr_max: float = SINGLE_SOURCE_CORR,
+                       spread_max_db: float = SINGLE_SOURCE_SPREAD_DB) -> pd.Series:
+    """True where C/N0 has lost its elevation pattern AND is flat across satellites."""
+    return (stats["corr"] < corr_max) & (stats["spread_db"] < spread_max_db)
