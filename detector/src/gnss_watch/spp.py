@@ -21,7 +21,8 @@ import pandas as pd
 import georinex as gr
 
 # WGS-84 / GPS constants
-MU = 3.986005e14            # earth gravitational constant (m^3/s^2)
+MU = 3.986005e14            # earth gravitational constant (m^3/s^2), GPS ICD
+MU_BY_SYS = {"G": 3.986005e14, "E": 3.986004418e14}   # GPS ICD / Galileo OS-SIS-ICD
 OMEGA_E = 7.2921151467e-5   # earth rotation rate (rad/s)
 C = 299_792_458.0           # speed of light (m/s)
 F_REL = -4.442807633e-10    # relativistic clock constant
@@ -35,12 +36,16 @@ def to_gps_sow(t: datetime) -> tuple[int, float]:
     return week, s - week * 604800
 
 
-def load_gps_nav(nav_path: str | Path) -> dict[str, pd.DataFrame]:
-    """Broadcast nav -> {sv: DataFrame indexed by Toc datetime}."""
-    nav = gr.load(str(nav_path), use=["G"])
+def load_nav(nav_path: str | Path, system: str = "G") -> dict[str, pd.DataFrame]:
+    """Broadcast nav for one system -> {sv: DataFrame indexed by Toc datetime}."""
+    nav = gr.load(str(nav_path), use=[system])
     df = nav.to_dataframe().reset_index()         # columns: time, sv, params...
     df = df.dropna(subset=["sqrtA"])
     return {sv: sub.set_index("time").sort_index() for sv, sub in df.groupby("sv")}
+
+
+def load_gps_nav(nav_path: str | Path) -> dict[str, pd.DataFrame]:
+    return load_nav(nav_path, "G")
 
 
 def _pick_eph(table: pd.DataFrame, t: datetime, max_age_h: float = 2.0):
@@ -53,10 +58,19 @@ def _pick_eph(table: pd.DataFrame, t: datetime, max_age_h: float = 2.0):
     return table.iloc[i]
 
 
-def sv_pos_clock(e: pd.Series, t_sow: float) -> tuple[np.ndarray, float, float]:
+def _group_delay(e: pd.Series) -> float:
+    """Single-frequency group delay: GPS TGD, Galileo BGD(E1,E5b)."""
+    for k in ("TGD", "BGDe5b"):
+        v = e.get(k, np.nan)
+        if np.isfinite(v):
+            return float(v)
+    return 0.0
+
+
+def sv_pos_clock(e: pd.Series, t_sow: float, mu: float = MU) -> tuple[np.ndarray, float, float]:
     """SV ECEF position (m), clock bias (s), and eccentric anomaly Ek."""
     A = e["sqrtA"] ** 2
-    n0 = np.sqrt(MU / A**3)
+    n0 = np.sqrt(mu / A**3)
     toe = e["Toe"]
     tk = t_sow - toe
     if tk > 302400: tk -= 604800
@@ -84,12 +98,12 @@ def sv_pos_clock(e: pd.Series, t_sow: float) -> tuple[np.ndarray, float, float]:
     toc_sow = to_gps_sow(e.name.to_pydatetime())[1]
     dtc = t_sow - toc_sow
     dtsv = (e["SVclockBias"] + e["SVclockDrift"] * dtc + e["SVclockDriftRate"] * dtc**2
-            + F_REL * ecc * e["sqrtA"] * np.sin(Ek) - e.get("TGD", 0.0))
+            + F_REL * ecc * e["sqrtA"] * np.sin(Ek) - _group_delay(e))
     return np.array([x, y, z]), dtsv, Ek
 
 
 def solve_epoch(pr: dict[str, float], nav: dict[str, pd.DataFrame], t: datetime,
-                x0: np.ndarray, elev_mask_deg: float = 10.0):
+                x0: np.ndarray, elev_mask_deg: float = 10.0, min_sats: int = 5):
     """Least-squares SPP for one epoch. Returns (xyz, n_used) or (None, n)."""
     week, sow = to_gps_sow(t)
     x = np.r_[x0, 0.0]                      # [X,Y,Z, c*dt_rx]
@@ -104,7 +118,7 @@ def solve_epoch(pr: dict[str, float], nav: dict[str, pd.DataFrame], t: datetime,
         if e is None:
             continue
         sats.append((sv, P, e))
-    if len(sats) < 5:
+    if len(sats) < min_sats:
         return None, len(sats)
 
     for _ in range(8):
@@ -113,7 +127,7 @@ def solve_epoch(pr: dict[str, float], nav: dict[str, pd.DataFrame], t: datetime,
         for sv, P, e in sats:
             tau = P / C
             t_tx = sow - tau
-            sp, dtsv, _ = sv_pos_clock(e, t_tx)
+            sp, dtsv, _ = sv_pos_clock(e, t_tx, MU_BY_SYS.get(sv[0], MU))
             theta = OMEGA_E * tau                         # Sagnac (earth rotation)
             R = np.array([[ np.cos(theta), np.sin(theta), 0],
                           [-np.sin(theta), np.cos(theta), 0],
@@ -128,7 +142,7 @@ def solve_epoch(pr: dict[str, float], nav: dict[str, pd.DataFrame], t: datetime,
                 continue
             rows.append(np.r_[los / rho, 1.0])
             resid.append((P + C * dtsv) - (rho + x[3]))
-        if len(rows) < 5:
+        if len(rows) < min_sats:
             return None, len(rows)
         A = np.array(rows); b = np.array(resid)
         dx, *_ = np.linalg.lstsq(A, b, rcond=None)

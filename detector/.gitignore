@@ -13,3 +13,6 @@ data/samples/*
 
 # Secrets
 .env
+
+# Third-party aircraft data (GPSJAM / ADS-B Exchange) — re-fetch with adsb.fetch_gpsjam()
+data/adsb/*

@@ -6,3 +6,4 @@ xarray>=2024.0      # georinex returns xarray datasets
 requests>=2.31      # fetch RINEX from EPN data centres
 # OSNMA (Galileo authentication) — install from source when wiring OSNMA:
 #   git clone https://github.com/Algafix/OSNMA && pip install -e OSNMA
+h3>=4.0              # ADS-B hex decoding (adsb.py)
