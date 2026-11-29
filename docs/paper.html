@@ -1,6 +1,8 @@
-<!doctype html><html><head><meta charset=utf8><meta name=viewport content="width=device-width,initial-scale=1,viewport-fit=cover"><style>:root{color-scheme:light;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}html{scroll-padding-top:env(safe-area-inset-top,0px)}body{margin:0;padding:0;font:14px -apple-system,BlinkMacSystemFont,sans-serif;background:#fff;color:#000}img{max-width:100%}[hidden]:not([hidden=until-found i]){display:none!important}</style></head><body>
+<!doctype html><html><head><meta charset=utf8><meta name=viewport content="width=device-width,initial-scale=1,viewport-fit=cover"><style>:root{color-scheme:light;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}html{scroll-padding-top:env(safe-area-inset-top,0px)}body{margin:0;padding:0;font:14px -apple-system,BlinkMacSystemFont,sans-serif;background:#fff;color:#000}img{max-width:100%}[hidden]:not([hidden=until-found i]){display:none!important}
+@media print { #themeBtn { display: none !important } figure, table, .note { break-inside: avoid-page } h2, h3 { break-after: avoid } } @page { size: A4; margin: 16mm 14mm }
+</style></head><body>
 <meta name="claude:viewport-fit-sides" content="cover">
-<title>GNSS Integrity Watch</title>
+<title>GNSS Integrity Watch Paper</title>
 <style>
   :root{
     --bg:#f3f6fa; --surface:#ffffff; --surface-2:#eef2f8;
@@ -101,20 +103,20 @@
 <div class="wrap">
 
   <header class="masthead">
-    <div class="eyebrow">Technical Report / CASSINI Hackathon - Space for Peace and Resilience</div>
+    <div class="eyebrow">Paper / CASSINI Hackathon - Space for Peace and Resilience</div>
     <h1>GNSS Integrity Watch</h1>
     <p class="sub">A reference-station approach to Europe-wide detection and localisation of GNSS spoofing and jamming</p>
     <div class="byline">
       <span>Challenge <b>#1 - Cybersecurity for space-based strategic enablers</b></span>
       <span>Team <b>GNSS Integrity Watch</b></span>
-      <span>Version <b>1.1</b></span>
-      <span><b>28 Nov 2026</b></span>
+      <span>Version <b>1.2</b></span>
+      <span><b>29 Nov 2026</b></span>
     </div>
   </header>
 
   <div class="abstract">
     <h3>Abstract</h3>
-    <p>Galileo and the wider Global Navigation Satellite System (GNSS) underpin positioning, navigation and timing (PNT) across European transport, energy, telecommunications and finance. These signals are weak and increasingly targeted by jamming and spoofing, particularly around the Baltic Sea. Interference is typically detected only after positions or clocks have already drifted, and no shared, trusted European picture of where it is happening exists. We present <strong>GNSS Integrity Watch</strong>, an early-warning system that screens public GNSS reference stations against their surveyed coordinates to detect anomalies, groups them into geolocated interference hotspots, and reports them through a live map and an operator digest. Because reference stations provide an independent, officially verified position reference and the public network already spans the continent, the same pipeline scales from a Baltic demonstrator to Europe and, in principle, worldwide, using free and openly licensed data. We describe the problem, the concept, the system design, operational usage, measured prototype results on real data — including a self-review that found and fixed seven weaknesses, adding an aircraft (ADS-B) interference layer, truth-free checks a vessel can run itself, and near-real-time operation — and a roadmap for further development.</p>
+    <p>Galileo and the wider Global Navigation Satellite System (GNSS) underpin positioning, navigation and timing (PNT) across European transport, energy, telecommunications and finance. These signals are weak and increasingly targeted by jamming and spoofing, particularly around the Baltic Sea. Interference is typically detected only after positions or clocks have already drifted, and no shared, trusted European picture of where it is happening exists. We present <strong>GNSS Integrity Watch</strong>, an early-warning system that screens public GNSS reference stations against their surveyed coordinates to detect anomalies, groups them into geolocated interference hotspots, and reports them through a live map and an operator digest. Because reference stations provide an independent, officially verified position reference and the public network already spans the continent, the same pipeline scales from a Baltic demonstrator to Europe and, in principle, worldwide, using free and openly licensed data. It works in three stages, prevent, detect and solve, fed by four tiers of evidence from the coastal stations to the regional picture, and a live web map plays the same attack on a cargo ship with and without the system. We describe the problem, the concept, the system design, operational usage, measured prototype results on real data — including a self-review that found and fixed seven weaknesses, adding an aircraft (ADS-B) interference layer, truth-free checks a vessel can run itself, and near-real-time operation — and a roadmap for further development.</p>
   </div>
 
   <nav class="toc">
@@ -137,6 +139,7 @@
     <h2><span class="n">1</span>The problem</h2>
     <p class="lead">Jam a GNSS signal and the position degrades or disappears; spoof it and the receiver reports a false position with full confidence. Either way the service that critical systems depend on can no longer be trusted — jamming denies it, spoofing corrupts it, and both are deliberate attacks of equal concern.</p>
     <p>Since 2024, ships in the Gulf of Finland and across the eastern Baltic have operated through near-constant GNSS jamming and spoofing. Professional vessels receive warnings through their chart systems; small craft, first responders and many civil systems do not. More broadly, the same signals carry the precise <em>timing</em> that synchronises power grids, telecommunications networks and financial transactions, so interference is not only a navigation hazard but an attack surface on critical infrastructure.</p>
+    <p>The cost is concrete. A UK government study (London Economics, 2023, as cited in the coastguard guidance MGN&nbsp;719) estimates that a 7-day GNSS outage would cost UK ports, shipping and fishing about &pound;1.5&nbsp;billion, roughly &euro;1.8&nbsp;billion. More than 2,000 ships are at sea in the Baltic at any moment, and in May 2025 the 7,000-TEU container ship MSC&nbsp;Antonia ran aground in the Red Sea after suspected GPS interference (attributed by Windward and Pole Star; not confirmed by the operator). Today&rsquo;s response is hardware bought vehicle by vehicle: anti-jamming equipment is a market of about $4&ndash;6&nbsp;billion a year (2025 estimates), roughly &euro;3.6&ndash;5.4&nbsp;billion.</p>
     <p>Two gaps make this worse. First, <strong>interference is discovered late</strong>: today's tools describe what already happened rather than what is happening now. Second, <strong>there is no shared picture</strong>: reports are scattered across operators and agencies, with no single trusted view of where interference is occurring and how far it reaches. Strengthening the cyber-resilience of these space-based enablers is precisely the objective of CASSINI Challenge&nbsp;#1.</p>
     <p class="pull">A spoofed receiver lies with confidence. The system that watches it must not.</p>
   </section>
@@ -163,6 +166,7 @@
       <li><strong>Shared, geolocated picture.</strong> Combine many stations so that interference can be <em>located</em> as a hotspot, not merely reported, and corroborated across neighbours.</li>
       <li><strong>Scale without new hardware.</strong> Use the public reference network that already exists; adding coverage means adding stations to a configuration file, not writing new software.</li>
     </ul>
+    <p>The system acts in three stages. <strong>Prevent</strong>: locate the source and recognise the kind of attack, so that ships are warned before they reach it. <strong>Detect</strong>: flag jamming, spoofing and timing attacks at each station within 30&nbsp;seconds. <strong>Solve</strong>: keep ships navigating safely through warning zones, rerouting and an on-board GPS-versus-Galileo cross-check, with fallback to the ship&rsquo;s own sensors as the designed final layer.</p>
     <p class="pull">Why reference stations beat device telemetry: a device checks itself; a station checks reality.</p>
   </section>
 
@@ -219,13 +223,13 @@
     <p>The four stages describe what the system does; four tiers describe where its evidence comes from, from the coastal network down to the vessel and out to the regional picture. The tier model was developed with mentors and adapted to what the real data showed (§7.7): aircraft observed the Baltic interference, ground stations did not, and a vessel has no independent position of its own.</p>
     <div class="table-scroll">
       <table>
-        <caption><b>Table 1a.</b> System tiers and their implementation status.</caption>
-        <thead><tr><th>Tier</th><th>Role</th><th>Evidence</th><th>Status</th></tr></thead>
+        <caption><b>Table 1a.</b> System tiers, the stages each one serves, and their implementation status. Every stage is served by at least two tiers.</caption>
+        <thead><tr><th>Tier</th><th>Role</th><th>Evidence</th><th>Stages</th><th>Status</th></tr></thead>
         <tbody>
-          <tr><td>1 Coastal reference network</td><td>Detects, times and locates interference against surveyed reference coordinates</td><td>EUREF stations, official EPN coordinates, C/N0, clock</td><td>Built</td></tr>
-          <tr><td>2 Signal and constellation check</td><td>Checks signals without a reference position</td><td>GPS vs Galileo, C/N0-elevation test, geometry gate, OSNMA</td><td>Built except OSNMA</td></tr>
-          <tr><td>3 On-board IMU and radar fusion</td><td>Navigates safely once warned</td><td>Ship IMU, speed log, radar coast matching</td><td>Design</td></tr>
-          <tr><td>4 Fleet and regional evidence</td><td>Offshore picture, hotspot scoring, warnings; military profile receive-only</td><td>Aircraft ADS-B; later AIS and vessel integrity flags</td><td>Aircraft layer built; scoring and fleet design</td></tr>
+          <tr><td>1 Coastal reference network</td><td>Detects, times and locates interference against surveyed reference coordinates</td><td>EUREF stations, official EPN coordinates, C/N0, clock</td><td>Prevent &middot; Detect</td><td>Built</td></tr>
+          <tr><td>2 Signal and constellation check</td><td>Checks signals without a reference position</td><td>GPS vs Galileo, C/N0-elevation test, geometry gate, OSNMA</td><td>Detect &middot; Solve</td><td>Built except OSNMA</td></tr>
+          <tr><td>3 On-board IMU and radar fusion</td><td>Navigates safely once warned</td><td>Ship IMU, speed log, radar coast matching</td><td>Solve</td><td>Design</td></tr>
+          <tr><td>4 Fleet and regional evidence</td><td>Offshore picture, hotspot scoring, warnings; military profile receive-only</td><td>Aircraft ADS-B; later AIS and vessel integrity flags</td><td>Prevent &middot; Detect &middot; Solve</td><td>Aircraft layer built; scoring and fleet design</td></tr>
         </tbody>
       </table>
     </div>
@@ -236,16 +240,17 @@
     </div>
 
     <h3 class="sub">4.1&nbsp;&nbsp;Ingest</h3>
-    <p>For each configured station the system reads daily or hourly observation files (RINEX) and extracts, per epoch, the computed position, clock bias, and per-satellite carrier-to-noise density (C/N0). RINEX&nbsp;3 files include Galileo observations. For live operation the same quantities arrive as a stream; for the demonstrator we replay recorded days.</p>
+    <p>Each station&rsquo;s data comes from the EUREF/IGS archive mirrored by BKG: daily RINEX files with one epoch every 30&nbsp;s for analysis, and 15-minute files at 1&nbsp;Hz, posted about a minute after each window, for live monitoring. The pipeline downloads the file, decodes its Hatanaka (Compact RINEX) compression, removes event records and malformed epochs, and extracts per satellite and epoch the pseudoranges on two frequencies (GPS C1C and C2W; Galileo E1 as C1C or C1X) and the signal strength C/N0. Satellite orbits and clocks come from the broadcast navigation message (the daily BRDC00IGS file, or the continuously updated BRDC00WRD file for live use), and satellites flagged unhealthy are dropped. Live data is judged 2&ndash;17&nbsp;minutes after it is recorded; a full day solves in about 15&nbsp;s and a live sweep of eight stations takes under a minute.</p>
 
     <h3 class="sub">4.2&nbsp;&nbsp;Detect</h3>
     <p>Each station is compared against its official reference position: the EUREF EPN daily solution (ITRF, millimetre-level) plus the antenna eccentricity from the station log. Both corrections matter — the RINEX-header positions are in ETRS89, 0.7-0.95&nbsp;m from ITRF in 2024, and ignore antenna heights of up to 2&nbsp;m. Three signatures are monitored: position residual (computed minus known position), clock-bias departure, and drops or distortions in C/N0. The implemented detector is deliberately <strong>explainable</strong>: the computed position is solved from the station's own observations by single-point positioning — using the ionosphere-free two-frequency combination and a troposphere model — and differenced against that reference position, and each signature is flagged against a threshold learned from the station's own past clean data (a per-station profile, never the day being judged), so every alert traces to a physical quantity. Satellites flagged unhealthy in the broadcast message are excluded, epochs with weak satellite geometry are reported as insufficient rather than judged, and the receiver clock is compared with its previous hour to expose timing attacks that leave the position untouched. A learned model (isolation forest or a small autoencoder) is an optional future enhancement, not a dependency.</p>
 
     <h3 class="sub">4.3&nbsp;&nbsp;Locate</h3>
     <p>Alerts are grouped by time and geography. When several nearby stations register anomalies in the same window, they are fused into a single <strong>interference hotspot</strong> with an estimated affected area and a confidence level derived from how many independent stations corroborate it. A single station flags a candidate; neighbours confirm it. Of this stage, <em>source</em> localisation is already prototyped (§9.2, ~32&nbsp;km error on real station geometry); the hotspot-area clustering and corroboration-confidence described here are the design for the full system. Because ground stations proved largely blind to the interference observed in the Baltic (§7.7), the locate stage also draws on an <strong>aircraft layer</strong>: ADS-B navigation-integrity reports aggregated per ~40&nbsp;km hex, which already yields real-data emitter areas.</p>
+    <p>The source localiser searches a 0.1&deg; grid over the region. For each candidate point it predicts every station&rsquo;s severity with free-space path loss, <code>severity = A &minus; 20&middot;log<sub>10</sub>(distance)</code>, fits the unknown emitter strength <code>A</code>, and keeps the point that matches all stations best. Precise time-difference-of-arrival location would need raw radio samples that observation files do not contain, so it requires dedicated RF sensors.</p>
 
     <h3 class="sub">4.4&nbsp;&nbsp;Report</h3>
-    <p>Output is a live map of stations and hotspots with a timeline, plus a plain-language <strong>operator digest</strong> in which every statement is tied to the data that produced it (for example: <em>"spoofing detected near the Tallinn approaches, 14:20&nbsp;UTC; reported offset ~1.2&nbsp;km south; corroborated by two neighbouring stations"</em>).</p>
+    <p>Output is a live web map (&sect;6) of stations, interference areas and ships, with a timeline, a with/without switch, a split view and a comparison chart. A plain-language <strong>operator digest</strong>, in which every statement is tied to the data that produced it (for example: <em>"spoofing detected near the Tallinn approaches, 14:20&nbsp;UTC; reported offset ~1.2&nbsp;km south; corroborated by two neighbouring stations"</em>), is part of the design but is not yet generated automatically.</p>
 
     <h3 class="sub">4.5&nbsp;&nbsp;Data sources</h3>
     <div class="table-scroll">
@@ -254,9 +259,14 @@
         <thead><tr><th>Source</th><th>Provides</th><th>Access / licence</th></tr></thead>
         <tbody>
           <tr><td class="c">EUREF EPN</td><td>Daily/hourly RINEX from 400+ surveyed stations</td><td>Free, no registration; CC BY 4.0 (default) or CC0</td></tr>
+          <tr><td class="c">BKG archive (EUREF/IGS)</td><td>Daily 30-s and 15-minute 1&nbsp;Hz RINEX; daily and continuously updated broadcast orbits</td><td>Free, no registration</td></tr>
+          <tr><td class="c">EPN combined solution (SINEX)</td><td>Official millimetre-level station coordinates (ITRF)</td><td>Free, EUREF products</td></tr>
+          <tr><td class="c">GPSJAM</td><td>Daily aircraft (ADS-B) navigation-integrity reports per hexagon: real interference areas, offshore too</td><td>Free; data from ADS-B Exchange</td></tr>
+          <tr><td class="c">IGS network</td><td>Coordinates of 535 active stations worldwide</td><td>Free, public API</td></tr>
+          <tr><td class="c">Natural Earth</td><td>Coastline that keeps simulated ships at sea in the map</td><td>Public domain</td></tr>
           <tr><td class="c">Galileo</td><td>Open positioning signals; the quantity being protected</td><td>Open service</td></tr>
           <tr><td class="c">Galileo OSNMA</td><td>Cryptographic authentication of navigation messages</td><td>Operational; optional second layer</td></tr>
-          <tr><td class="c">FinnRef / FINPOS</td><td>Finnish national reference stations</td><td>Free, open</td></tr>
+          <tr><td class="c">FinnRef / FINPOS</td><td>Finnish national reference stations (not yet used)</td><td>Free, open</td></tr>
         </tbody>
       </table>
     </div>
@@ -267,6 +277,13 @@
       <span class="lbl">Implementation note</span>
       The open-source <code>OSNMAlib</code> (EUPL-1.2, Python) ships recorded sample data and the official public keys, so an authentication pass or failure can be demonstrated with no receiver hardware. For live operation it accepts u-blox (UBX) or Septentrio (SBF) input directly.
     </div>
+
+    <h3 class="sub">4.7&nbsp;&nbsp;Recognising a nearby transmitter</h3>
+    <p>A real GNSS satellite is about 20,200&nbsp;km away (GPS) or 23,200&nbsp;km (Galileo); a jammer or spoofer is on the ground, on a ship or on an aircraft, a few to a few hundred kilometres away and within line of sight. The distance cannot be read from the signal&rsquo;s timing, because the timing is exactly what a spoofer forges. A nearby transmitter is recognised instead by physics it cannot easily fake from one antenna: real signals strengthen as a satellite rises, while a single transmitter makes every satellite look equally strong; real signal strengths differ by several decibels, while spoofed ones are uniform; and real signals are practically equally strong at stations hundreds of kilometres apart, while a ground transmitter&rsquo;s power falls with distance (the gradient the localiser uses, &sect;4.3).</p>
+    <p>The first two traits are implemented as the one-antenna test, which needs only a rough position. On clean data, signal strength followed elevation with a median correlation of 0.95 (lowest 0.79), and a controlled single-antenna spoof was flagged in 14 of 15 epochs with no false alarm in 705 clean epochs (Table&nbsp;5). Direction of arrival would need a multi-element antenna and is not implemented.</p>
+
+    <h3 class="sub">4.8&nbsp;&nbsp;Known-attack library</h3>
+    <p>The jammer and spoofer types used around the Baltic are documented by academic research and maritime security analysts. A spectral library of known types (continuous-wave tone, chirp, wideband noise, pulsed, and clean) classifies a signal sample by five spectral features, with a novelty check for anything that matches no known type. On held-out synthetic signals it names the type correctly 98.7% of the time between 8 and 30&nbsp;dB jamming-to-noise and flags every jammer even at 0&nbsp;dB, with no false alarm in 200 clean samples; an unseen multi-tone jammer is detected but labelled as the nearest known type. It has been built and tested only on synthetic signals: real use needs RF sensor nodes, and the catalogue of real Baltic attack signatures from open sources is still to be assembled.</p>
   </section>
 
   <!-- 5 -->
@@ -295,20 +312,34 @@
         </tbody>
       </table>
     </div>
+    <p>The prototype uses 15 EUREF stations in total: the eight above plus TOR300EST, MET300FIN, KEV200FIN, BOGI00POL, JOZ200POL, ONSA00SWE and SPT000SWE. VIR200FIN and MIK300FIN near the Russian border were added for the real-event search (&sect;7.7).</p>
   </section>
 
   <!-- 6 -->
   <section id="s6">
     <h2><span class="n">6</span>Demonstration</h2>
-    <p>The demonstrator replays one real day of observations from the Baltic cluster and injects a controlled spoofing offset at one station (see §7.6 for the measured run). The sequence shown to an audience is deliberately simple:</p>
+    <p>The demonstrator is a live web map (<a href="https://elnaul99.github.io/gnss-integrity-watch/">elnaul99.github.io/gnss-integrity-watch</a>) built on real data: the official EUREF stations, aircraft interference data, and the real emitter area off the Gulf of Gda&nacute;sk (54.87&deg;&nbsp;N, 19.18&deg;&nbsp;E, from the 14&nbsp;Oct&nbsp;2024 aircraft data), with shipping lanes checked against the coastline. A cargo ship sails from Klaip&#279;da to Kiel at 15&nbsp;knots through that area.</p>
     <ol>
-      <li><strong>Without the system</strong> - a map of the Baltic where interference appears as scattered, unattributed noise and receivers report confident but false positions. Nobody can say where it is coming from.</li>
-      <li><strong>With the system</strong> - the same event resolves into a single located hotspot in the Gulf of Finland, timed, with an affected area, corroborated by neighbouring stations, and summarised in an operator digest.</li>
-      <li><strong>Zoom out</strong> - the map extends from the Baltic to Europe (hundreds of EUREF stations) and then to the whole world, illustrating that the same pipeline runs on any public reference network.</li>
+      <li><strong>With the system</strong> - the emitter is located (prevent); ships already inside the zone see their GPS and Galileo fixes disagree and are flagged (detect); the cargo ship is warned 48&nbsp;km before the zone, about 1&nbsp;h&nbsp;44&nbsp;min ahead, and reroutes north of it, adding 16&nbsp;km (solve).</li>
+      <li><strong>Without the system</strong> - nobody locates the source. The autopilot steers to keep the false position on its lane, so the real ship drifts the opposite way, ends 26&nbsp;km from where the bridge believes it is, and runs aground on the Polish coast near W&lstrok;adys&lstrok;awowo while the crew&rsquo;s screen shows it on course.</li>
+      <li><strong>Split and compare</strong> - a split view shows both worlds side by side, and a comparison chart plots the position error over time with and without the system.</li>
+      <li><strong>Zoom out</strong> - Europe and the world show 23 real interference hotspots from aircraft data of 21&ndash;27&nbsp;Nov&nbsp;2026, watched by 107 main reference stations (EUREF and IGS).</li>
     </ol>
+    <div class="table-scroll">
+      <table>
+        <caption><b>Table 7.</b> The demonstration scenario: one ship, the same attack.</caption>
+        <thead><tr><th></th><th>With the system</th><th>Without the system</th></tr></thead>
+        <tbody>
+          <tr><td class="c">Warning before the zone</td><td>48 km ahead (&asymp; 1 h 44 min)</td><td>none</td></tr>
+          <tr><td class="c">Spoofing detected</td><td>within 30 s (GPS &ne; Galileo)</td><td>never</td></tr>
+          <tr><td class="c">Real vs believed position</td><td>0 km</td><td>grows to 26 km</td></tr>
+          <tr><td class="c">Outcome</td><td>rerouted (+16 km), arrives safely</td><td>aground near W&lstrok;adys&lstrok;awowo</td></tr>
+        </tbody>
+      </table>
+    </div>
     <div class="note warn">
       <span class="lbl">Scope of the demonstration</span>
-      The demonstrator runs on replay data with a controlled injected event, which is easier to detect than a real, subtle spoofing attack. It validates the detection and localisation method, not production-grade accuracy. Illustrative values are labelled as such.
+      The stations, aircraft interference data, emitter area and coastline are real; the ship traffic and the attack sequence are simulated, and the drift follows the autopilot logic described above. Ground-level detection itself is validated separately, on controlled injections into real station recordings (&sect;7.6).
     </div>
   </section>
 
@@ -353,9 +384,10 @@
 
     <h3 class="sub">7.5&nbsp;&nbsp;Reproducibility</h3>
     <p>Every number traces to named public data: the exact EUREF stations (for example <code>METG00FIN</code>, <code>SUR400EST</code>), the replay day, and the source (EPN daily RINEX, CC&nbsp;BY&nbsp;4.0). Anyone can re-fetch the same files and reproduce the result; nothing depends on private data or a hidden model.</p>
+    <p>The code is open at <a href="https://github.com/ELNAUL99/gnss-integrity-watch">github.com/ELNAUL99/gnss-integrity-watch</a>: Python&nbsp;3.11 with georinex, hatanaka, numpy, pandas and h3, an in-house single-point positioning solver, 22 automated tests, and one script per experiment (for example <code>run_session.py</code> for the full session and <code>experiments/fix2_live.py</code> for the live sweep). The web map uses deck.gl and MapLibre and is hosted on GitHub Pages.</p>
 
     <h3 class="sub">7.6&nbsp;&nbsp;Measured results (prototype, real data)</h3>
-    <p>The pipeline has been implemented and run end to end on real EUREF/IGS data - ingest, detect, locate and fingerprint - in roughly 66&nbsp;seconds per session, reproducible with a single command. The measured values:</p>
+    <p>The pipeline has been implemented and run end to end on real EUREF/IGS data - ingest, detect, locate and fingerprint - in about 28&nbsp;seconds per session (re-run on 28&nbsp;Nov&nbsp;2026 against the official coordinates), reproducible with a single command. The measured values:</p>
     <div class="table-scroll">
       <table>
         <caption><b>Table 5.</b> Measured prototype results on real data. Spoof and timing cases: LAMA00POL, 14&nbsp;Oct&nbsp;2024. Clean baselines: METG00FIN 10&nbsp;May&nbsp;2024 and 26&nbsp;Nov&nbsp;2026, LAMA00POL 14&nbsp;Oct&nbsp;2024. Live: 8 Baltic stations, 28&nbsp;Nov&nbsp;2026. Aircraft: GPSJAM (ADS-B Exchange).</caption>
@@ -363,9 +395,9 @@
         <tbody>
           <tr><td class="c">Clean position accuracy</td><td>median 1.6 m, 95th 3.4 m, max 9.6 m (15 m median with L1 only)</td><td>ionosphere-free + troposphere SPP vs official EPN position + antenna height, 2880 epochs</td></tr>
           <tr><td class="c">False-alarm rate</td><td>0 across three quiet days (8,640 epochs)</td><td>no alert on unmodified clean data</td></tr>
-          <tr><td class="c">Detection of spoof</td><td>flagged within 30 s; residual ~402 m</td><td>400 m walk-off injected into real pseudoranges</td></tr>
+          <tr><td class="c">Detection of spoof</td><td>flagged within 30 s (14:00:30), labelled spoofing at 14:01; residual ~401 m</td><td>400 m walk-off injected into real pseudoranges</td></tr>
           <tr><td class="c">Sensitivity floor</td><td>alarm from 20 m; warning from 15 m (60 / 40 m with L1 only)</td><td>offset sweep 3-60 m, spoof on both bands</td></tr>
-          <tr><td class="c">Latency</td><td>data 3-19 min old; ~50 s per 8-station sweep</td><td>1 Hz 15-minute files + continuously updated ephemeris</td></tr>
+          <tr><td class="c">Latency</td><td>data 2-19 min old; under 1 min per 8-station sweep; live sweep 28 Nov 2026: 7 of 8 stations judged, median error 0.9-2.5 m, all clear</td><td>1 Hz 15-minute files + continuously updated ephemeris</td></tr>
           <tr><td class="c">Truth-free vessel check</td><td>59/60 judged epochs flagged from 30 s; 0/1,687 false alarms</td><td>GPS-only vs Galileo-only fix; 61% of epochs judgeable on this receiver</td></tr>
           <tr><td class="c">Timing attack</td><td>caught from 30 ns; 100 ns in 90 s; 0/422 false alarms</td><td>common delay on all satellites; position stays within 2.9 m</td></tr>
           <tr><td class="c">One-antenna test</td><td>14/15 flagged; 0/705 false alarms</td><td>C/N0 vs elevation (clean correlation 0.95), rough position only</td></tr>
@@ -412,9 +444,9 @@
         <caption><b>Table 3.</b> The same pipeline at three scales.</caption>
         <thead><tr><th>Scale</th><th>Stations</th><th>What it shows</th></tr></thead>
         <tbody>
-          <tr><td class="c">Baltic</td><td>8 (demonstrator)</td><td>A located spoofing hotspot in the Gulf of Finland</td></tr>
-          <tr><td class="c">Europe</td><td>400+ EUREF</td><td>A continental interference picture in one view</td></tr>
-          <tr><td class="c">Global</td><td>Any reference network</td><td>The same method on any public GNSS network, anywhere</td></tr>
+          <tr><td class="c">Baltic</td><td>15 EUREF (prototype)</td><td>A located spoofing area, and ships warned around it</td></tr>
+          <tr><td class="c">Europe</td><td>397 EUREF (official EPN solution)</td><td>A continental interference picture in one view</td></tr>
+          <tr><td class="c">Global</td><td>535 active IGS stations, plus national networks</td><td>23 real interference hotspots worldwide in one week of aircraft data</td></tr>
         </tbody>
       </table>
     </div>
@@ -433,6 +465,8 @@
     <p>Integrate OSNMA as a live, continuous layer with compatible receivers at selected sites, giving every alert an independent cryptographic verdict.</p>
     <h3 class="sub">9.5&nbsp;&nbsp;Service and integration</h3>
     <p>Offer the hotspot feed through an API and automatic advisories, so that authorities, operators and insurers can consume a trusted, shared interference picture directly.</p>
+    <h3 class="sub">9.6&nbsp;&nbsp;Market path</h3>
+    <p>The first customers are cargo shipping lines on Baltic routes, paying a subscription per fleet or corridor. Next come all vessel types in European seas: ferries, tankers, ports and coast guards. Later the same platform serves land and air worldwide: cars and autonomous vehicles, rail, aviation and drones, as well as grid and telecom timing. Because it runs on reference stations that already exist, a new region or field is a matter of data and configuration rather than new hardware.</p>
   </section>
 
   <!-- 9 -->
@@ -445,6 +479,8 @@
       <li><strong>Synthetic RF.</strong> The jammer-type library is trained and tested on synthetic signals; an unseen jammer type is detected but may be mislabelled as the nearest known type until real sensor-node data is available.</li>
       <li><strong>Data quality.</strong> Station availability and quality vary; the public data carries no warranty, and the system reports confidence rather than certainty.</li>
       <li><strong>File formats.</strong> One monitored station (MET300FIN) publishes in Compact RINEX 3.1, which the current decoder does not read; the monitor reports the station as unsupported rather than silently dropping it, and 7 of 8 stations were judged in the live sweep.</li>
+      <li><strong>Demonstration scenario.</strong> The ship traffic and the attack sequence in the live map are simulated on top of real data; the stations, aircraft interference data, emitter area and coastline are real.</li>
+      <li><strong>Currency conversions.</strong> Cost figures quoted in euros are converted from pounds and dollars at mid-November 2026 rates (about 1.20&nbsp;&euro; per &pound; and 1.10&nbsp;$ per &euro;) and are approximate.</li>
       <li><strong>Defensive purpose.</strong> The system detects and localises interference to <em>protect</em> civil navigation and critical infrastructure. It monitors fixed, surveyed stations and public signals; it does not track individuals.</li>
       <li><strong>Attribution restraint.</strong> Source localisation (§9.2) is a sensitive capability. Any attribution must be evidence-based, clearly labelled with its confidence, and left to the appropriate authority to act on.</li>
     </ul>
@@ -465,12 +501,20 @@
       <li><b>OSNMAlib</b> - open-source OSNMA verification library (Algafix/OSNMA), KU Leuven; EUPL-1.2.</li>
       <li><b>FinnRef / FINPOS</b> - Finnish national GNSS reference service, National Land Survey of Finland.</li>
       <li><b>Copernicus Sentinel-1</b> - SAR imagery for maritime cross-checking, Copernicus Data Space Ecosystem.</li>
+      <li><b>BKG GNSS data centre</b> - EUREF and IGS observation archive, high-rate files and broadcast orbits, igs.bkg.bund.de.</li>
+      <li><b>GPSJAM</b> - daily GNSS interference maps from aircraft ADS-B reports (data: ADS-B Exchange), gpsjam.org.</li>
+      <li><b>IGS station network</b> - active station list and coordinates, network.igs.org.</li>
+      <li><b>Natural Earth</b> - public-domain land polygons, 1:10m and 1:50m, naturalearthdata.com.</li>
+      <li><b>The economic impact on the UK of a disruption to GNSS</b>, London Economics for the UK Government, 2023; maritime breakdown as cited in UK MCA guidance MGN&nbsp;719.</li>
+      <li><b>HELCOM</b> - Baltic shipping: about 2,000 ships at sea at any moment (AIS).</li>
+      <li><b>MSC Antonia grounding, May 2025</b> - analyses by Pole Star and Windward (reported by gCaptain and Inside GNSS); cause not confirmed by the operator.</li>
+      <li><b>Anti-jamming market estimates, 2025</b> - MarketsandMarkets and others ($4&ndash;6&nbsp;bn a year).</li>
     </ol>
   </section>
 
   <div class="footer">
-    GNSS Integrity Watch / Technical report / CASSINI - Space for Peace and Resilience / Challenge #1 / v1.1 / 28 Nov 2026.
-    Figures and station data are drawn from the EUREF network / IGS (data current to 26 Nov 2026). Illustrative figures are labelled; cost and competitive claims are working assumptions pending verification.
+    GNSS Integrity Watch / Paper / CASSINI - Space for Peace and Resilience / Challenge #1 / v1.2 / 29 Nov 2026.
+    Figures and station data are drawn from the EUREF network / IGS (station data to 28 Nov 2026, aircraft data to 27 Nov 2026). Illustrative figures are labelled; cost figures are sourced in the references and converted to euros at approximate rates.
   </div>
 
 </div>
